@@ -1,183 +1,90 @@
-# 箭头指示器方案详细分析
+# 本地化系统 + 设置界面规划
 
-## 方案 A：GDI+ 直接绘制到屏幕
+## 🔍 当前状态分析
 
-### 原理
+### 已有功能
+- `LocalizationService` - JSON 加载、`GetString()`、`SetLanguage()`、`OnLanguageChanged` 事件
+- `Resources/zh-CN.json` 和 `Resources/en-US.json` - 基础翻译（43个键）
+- `SettingForm` - 语言下拉框、`UpdateUILanguage()` 方法
+- `LanguageInfo` 模型 - 语言信息
 
-使用 `Graphics.FromHdc(GetDC(IntPtr.Zero))` 获取屏幕设备上下文，直接在屏幕上绘制箭头。
+### 问题
+1. `PropertyGrid` 不支持本地化（属性名和描述显示为英文）
+2. `SnapSettings` 的属性没有 `[DisplayName]`/`[Description]` 特性
+3. 新功能（箭头、角落、退出恢复等）缺少翻译键
+4. `UpdateUILanguage` 逻辑复杂，多个循环遍历按钮
 
-### 代码示例
+---
+
+## 🎯 本地化系统改进
+
+### 1. SnapSettings 添加本地化特性
 
 ```csharp
-public class ScreenArrowRenderer
-{
-    private Rectangle _lastRect; // 上一次绘制的区域（用于清除）
-    
-    public void DrawArrows(IntPtr hWnd, EdgeType edge)
-    {
-        var g = Graphics.FromHdc(User32.GetDC(IntPtr.Zero));
-        
-        // 清除上一次绘制
-        if (_lastRect != Rectangle.Empty)
-            g.FillRectangle(Brushes.Black, _lastRect); // 或用背景色覆盖
-        
-        // 绘制箭头
-        var pos = CalculatePosition(hWnd, edge);
-        DrawArrow(g, pos, edge);
-        
-        _lastRect = pos;
-        User32.ReleaseDC(IntPtr.Zero, g.GetHdc());
-        g.Dispose();
-    }
-    
-    public void Clear()
-    {
-        var g = Graphics.FromHdc(User32.GetDC(IntPtr.Zero));
-        if (_lastRect != Rectangle.Empty)
-            g.FillRectangle(Brushes.Black, _lastRect);
-        User32.ReleaseDC(IntPtr.Zero, g.GetHdc());
-        g.Dispose();
-    }
-}
+[DisplayName("SnapDistance")]  // 使用本地化键
+[Description("SnapDistanceDesc")]
+public int SnapDistance { get; set; } = 20;
 ```
 
-### 优点
+但 `PropertyGrid` 的 `[DisplayName]` 不支持动态切换。需要用自定义 `TypeConverter` 或改用普通控件。
 
-- 最简单，不涉及窗口管理
-- 不受窗口层级影响（直接绘制到屏幕 DC）
-- 无窗口创建开销
+### 2. 改用普通控件替代 PropertyGrid
 
-### 缺点
+**方案 A**：保持 PropertyGrid，用自定义 `TypeDescriptor` 实现本地化
+- 复杂度高，不推荐
 
-- 需要手动清除（每帧重绘可能闪烁）
-- `GetDC(IntPtr.Zero)` 获取的是整个屏幕的 DC，绘制内容不会被其他窗口遮挡
-- 需要处理多显示器
-- 清除时可能覆盖其他内容
+**方案 B**：用普通控件（Label + NumericUpDown + CheckBox）
+- 简单直接，完全可控
+- 每个控件用 `loc.GetString("key")` 设置文本
+- 语言切换时更新所有控件文本
+
+**推荐方案 B**
+
+### 3. JSON 语言文件扩展
+
+需要新增的键：
+- Arrow 相关：`ShowArrow`、`ArrowSize`
+- 角落相关：`EnableCorners`
+- 退出恢复：`RestoreOnExit`
+- 弹出阈值：`PopupThreshold`
+- 单位：`Pixels`、`Milliseconds`（已有）
 
 ---
 
-## 方案 B：分层窗口 + UpdateLayeredWindow
+## 📋 设置界面重构计划
 
-### 原理
+### 布局设计
 
-使用 `WS_EX_LAYERED` 扩展样式创建分层窗口，通过 `UpdateLayeredWindow` API 更新位图，实现像素级透明。
-
-### 代码示例
-
-```csharp
-public class LayeredArrowForm : Form
-{
-    private Bitmap _bitmap;
-    private IntPtr _hBitmap;
-    
-    public LayeredArrowForm()
-    {
-        FormBorderStyle = FormBorderStyle.None;
-        ShowInTaskbar = false;
-        TopMost = true;
-        StartPosition = FormStartPosition.Manual;
-        Size = new Size(200, 200);
-        
-        // 不设置 TransparencyKey，用 UpdateLayeredWindow 控制透明
-    }
-    
-    protected override CreateParams CreateParams
-    {
-        get
-        {
-            var cp = base.CreateParams;
-            cp.ExStyle |= 0x80000; // WS_EX_LAYERED
-            cp.ExStyle |= 0x20;    // WS_EX_TRANSPARENT
-            return cp;
-        }
-    }
-    
-    public void ShowArrows(IntPtr targetHwnd, EdgeType edge)
-    {
-        var windowRect = GetWindowRect(targetHwnd);
-        Location = CalculatePosition(windowRect, edge);
-        Size = new Size(200, 200);
-        
-        // 创建位图并绘制箭头
-        _bitmap = new Bitmap(200, 200);
-        using var g = Graphics.FromImage(_bitmap);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(Color.Transparent);
-        DrawArrows(g, edge);
-        
-        // 使用 UpdateLayeredWindow 更新
-        UpdateLayeredWindow();
-        
-        if (!Visible) Show();
-    }
-    
-    private void UpdateLayeredWindow()
-    {
-        var hdc = User32.GetDC(IntPtr.Zero);
-        var memDc = Gdi32.CreateCompatibleDC(hdc);
-        var oldBitmap = Gdi32.SelectObject(memDc, _hBitmap);
-        
-        var pptDst = new POINT { X = Left, Y = Top };
-        var size = new SIZE { cx = Width, cy = Height };
-        var pptSrc = new POINT { X = 0, Y = 0 };
-        var blend = new BLENDFUNCTION
-        {
-            BlendOp = 0, // AC_SRC_OVER
-            BlendFlags = 0,
-            SourceConstantAlpha = 255,
-            AlphaFormat = 1 // AC_SRC_ALPHA
-        };
-        
-        User32.UpdateLayeredWindow(Handle, hdc, ref pptDst, ref size, 
-            memDc, ref pptSrc, 0, ref blend, 2);
-        
-        Gdi32.SelectObject(memDc, oldBitmap);
-        Gdi32.DeleteDC(memDc);
-        User32.ReleaseDC(IntPtr.Zero, hdc);
-    }
-}
+```
+┌─────────────────────────────────────────┐
+│ 全局窗口吸附工具 - 设置                  │
+├─────────────────────────────────────────┤
+│ 基本设置                                │
+│   吸附距离: [20    ] px                  │
+│   检测间隔: [50    ] ms                  │
+│   弹出阈值: [15    ] px                  │
+│                                         │
+│ 功能开关                                │
+│   ☑ 开机自启动                          │
+│   ☑ 显示箭头指示器                      │
+│   ☑ 退出时恢复窗口                      │
+│                                         │
+│ 启用边缘                                │
+│   ☑ 左  ☑ 右  ☑ 上  ☑ 下              │
+│   ☐ 左上 ☐ 右上 ☐ 左下 ☐ 右下          │
+│                                         │
+│ 语言: [简体中文 ▼]                       │
+├─────────────────────────────────────────┤
+│ [启动监控] [停止监控] [记录布局] [恢复布局] │
+│ [取消] [确定] [应用]                     │
+├─────────────────────────────────────────┤
+│ 状态栏                                   │
+└─────────────────────────────────────────┘
 ```
 
-### 优点
+### 实施步骤
 
-- 真正的像素级透明（通过 Alpha 通道）
-- 无闪烁（双缓冲更新）
-- 窗口系统管理绘制，性能好
-- 不会覆盖其他内容
-
-### 缺点
-
-- 需要额外的 P/Invoke：`UpdateLayeredWindow`、`CreateCompatibleDC`、`SelectObject` 等
-- 需要手动管理位图资源（`Bitmap` → `HBITMAP`）
-- 代码复杂度较高
-- 需要处理 DPI 缩放
-
----
-
-## 📊 对比总结
-
-| 特性   | 方案 A（GDI+）       | 方案 B（分层窗口）                    |
-|------|------------------|-------------------------------|
-| 透明度  | 手动清除（可能闪烁）       | 像素级 Alpha 透明                  |
-| 层级   | 直接绘制到屏幕，不受窗口层级影响 | 需要 `TopMost`                  |
-| 性能   | 每帧重绘，中等          | 只在需要时更新，好                     |
-| 代码量  | 少（~50行）          | 多（~150行）                      |
-| 依赖   | 只需 `user32.dll`  | 需要 `user32.dll` + `gdi32.dll` |
-| 清除   | 手动覆盖清除           | 窗口隐藏即清除                       |
-| 多显示器 | 需要处理             | 自动处理                          |
-| DPI  | 需要处理             | 需要处理                          |
-
----
-
-## 🎯 推荐
-
-**方案 B（分层窗口）** 更适合长期维护：
-
-- 像素级透明，视觉效果最好
-- 无闪烁
-- 窗口系统管理，代码更清晰
-
-**方案 A（GDI+）** 适合快速验证：
-
-- 代码简单，容易理解
-- 但清除逻辑容易出 bug
+1. **扩展 JSON 语言文件** - 添加新功能的翻译键
+2. **创建设置面板控件** - 替换 PropertyGrid 为普通控件
+3. **实现本地化绑定** - 语言切换时更新所有控件
+4. **保存/加载设置** - 使用 SettingsService

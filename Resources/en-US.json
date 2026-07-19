@@ -1,34 +1,30 @@
 {
   "AppTitle": "Global Window Snap Tool",
+  "Settings": "Settings",
+  
   "OK": "OK",
   "Cancel": "Cancel",
   "Apply": "Apply",
   "Close": "Close",
   "Save": "Save",
   "Load": "Load",
-  "Settings": "Settings",
+  
   "Language": "Language",
+  
+  "BasicSettings": "Basic Settings",
   "SnapDistance": "Snap Distance",
-  "SnapDelay": "Snap Delay",
+  "SnapDistanceDesc": "How close to edge before snapping (pixels)",
   "CheckInterval": "Check Interval",
+  "CheckIntervalDesc": "How often to check window position (ms)",
+  "PopupThreshold": "Popup Threshold",
+  "PopupThresholdDesc": "How close to edge before popup (pixels)",
+  
+  "Features": "Features",
   "AutoStart": "Auto Start",
-  "ShowAnimation": "Show Animation",
-  "MinimizeToTaskbar": "Minimize to Taskbar",
+  "ShowArrow": "Show Arrow Indicator",
+  "RestoreOnExit": "Restore on Exit",
+  
   "EnabledEdges": "Enabled Edges",
-  "WhiteList": "White List",
-  "BlackList": "Black List",
-  "StartMonitoring": "Start Monitoring",
-  "StopMonitoring": "Stop Monitoring",
-  "RecordLayout": "Record Layout",
-  "RestoreLayout": "Restore Layout",
-  "Ready": "Ready",
-  "MonitoringStarted": "Monitoring started",
-  "MonitoringStopped": "Monitoring stopped",
-  "LayoutRecorded": "Recorded layout of {0} windows",
-  "LayoutRestored": "Restored {0} windows",
-  "WindowSnapped": "Window snapped to {0} edge",
-  "WindowPopped": "Window popped up",
-  "ProcessWindowFailed": "Failed to process window: {0}",
   "EdgeLeft": "Left",
   "EdgeRight": "Right",
   "EdgeTop": "Top",
@@ -37,8 +33,24 @@
   "EdgeTopRight": "Top Right",
   "EdgeBottomLeft": "Bottom Left",
   "EdgeBottomRight": "Bottom Right",
+  
+  "StartMonitoring": "Start Monitoring",
+  "StopMonitoring": "Stop Monitoring",
+  "RecordLayout": "Record Layout",
+  "RestoreLayout": "Restore Layout",
+  
+  "Ready": "Ready",
+  "MonitoringStarted": "Monitoring started",
+  "MonitoringStopped": "Monitoring stopped",
+  "LayoutRecorded": "Recorded layout of {0} windows",
+  "LayoutRestored": "Restored {0} windows",
+  "WindowSnapped": "Window snapped to {0} edge",
+  "WindowPopped": "Window popped up",
+  "ProcessWindowFailed": "Failed to process window: {0}",
+  
   "ShowSettings": "Show Settings",
   "Exit": "Exit",
+  
   "Pixels": "pixels",
   "Milliseconds": "ms"
 }

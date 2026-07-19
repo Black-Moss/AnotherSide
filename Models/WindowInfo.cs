@@ -115,6 +115,9 @@ public class SnapSettings
     // 开机自启动
     public bool AutoStart { get; set; }
 
-    // 显示动画
-    public bool ShowAnimation { get; set; } = true;
+    // 显示箭头指示器
+    public bool ShowArrow { get; set; } = true;
+
+    // 退出时恢复窗口
+    public bool RestoreOnExit { get; set; } = true;
 }

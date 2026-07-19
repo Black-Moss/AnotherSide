@@ -195,6 +195,10 @@ public class WindowSnapService
 
         var nearEdge = WindowTracker.GetNearEdge(_trackedWindow, _settings.SnapDistance);
 
+        // 过滤未启用的边缘
+        if (nearEdge.HasValue && !_settings.EnabledEdges.Contains(nearEdge.Value))
+            nearEdge = null;
+
         if (nearEdge.HasValue)
         {
             if (!_windowStates.TryGetValue(_trackedWindow, out var state))
