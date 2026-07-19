@@ -239,11 +239,34 @@ public class WindowSnapService
     }
     
     // 检测是否需要弹出
+    // 关键改进：不仅检查鼠标是否在屏幕边缘，还要检查鼠标是否在窗口的范围内
     private void CheckPopup(WindowState state, NativeMethods.POINT cursorPos)
     {
         var screenBounds = ScreenHelper.GetScreenBounds(state.Info.Handle);
         var threshold = _settings.PopupThreshold;
         
+        // 缓存窗口的位置信息（OriginalRect 记录了吸附前的窗口位置）
+        var windowTop = state.OriginalRect.Top;
+        var windowBottom = state.OriginalRect.Top + state.OriginalRect.Height;
+        var windowLeft = state.OriginalRect.Left;
+        var windowRight = state.OriginalRect.Left + state.OriginalRect.Width;
+        
+        // 检查鼠标是否在窗口的范围内
+        bool cursorInWindowRange = state.SnappedEdge switch
+        {
+            EdgeType.Left or EdgeType.Right =>
+                cursorPos.Y >= windowTop && cursorPos.Y <= windowBottom,
+            EdgeType.Top or EdgeType.Bottom =>
+                cursorPos.X >= windowLeft && cursorPos.X <= windowRight,
+            EdgeType.TopLeft or EdgeType.TopRight or EdgeType.BottomLeft or EdgeType.BottomRight =>
+                true, // 角落不检查范围
+            _ => false
+        };
+        
+        if (!cursorInWindowRange)
+            return; // 鼠标不在窗口范围内，不弹出
+        
+        // 检查鼠标是否在边缘检测范围内
         bool shouldPopup = state.SnappedEdge switch
         {
             EdgeType.Left => cursorPos.X <= threshold,
@@ -259,7 +282,7 @@ public class WindowSnapService
         
         if (shouldPopup)
         {
-            OnStatusChanged?.Invoke($"[调试] 弹出触发: 鼠标({cursorPos.X},{cursorPos.Y}) 边缘({state.SnappedEdge}) 阈值({threshold})");
+            OnStatusChanged?.Invoke($"[调试] 弹出触发: 鼠标({cursorPos.X},{cursorPos.Y}) 边缘({state.SnappedEdge}) 范围({windowTop}-{windowBottom})");
             PopupWindow(state);
         }
     }
