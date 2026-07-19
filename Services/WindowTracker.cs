@@ -5,17 +5,13 @@ using AnotherSide.Helpers;
 
 namespace AnotherSide.Services;
 
-/// <summary>
-/// 窗口追踪器 - 负责获取和监控窗口状态
-/// </summary>
+// 窗口追踪器 - 负责获取和监控窗口状态
 public class WindowTracker
 {
     private readonly Dictionary<IntPtr, WindowInfo> _windowCache = new();
     
-    /// <summary>
-    /// 获取所有可见窗口
-    /// </summary>
-    public List<WindowInfo> GetAllWindows()
+    // 获取所有可见窗口
+    public static List<WindowInfo> GetAllWindows()
     {
         var windows = new List<WindowInfo>();
         
@@ -33,9 +29,7 @@ public class WindowTracker
         return windows;
     }
     
-    /// <summary>
-    /// 获取指定窗口信息
-    /// </summary>
+    // 获取指定窗口信息
     public static WindowInfo? GetWindowInfo(IntPtr hWnd)
     {
         if (hWnd == IntPtr.Zero)
@@ -69,9 +63,7 @@ public class WindowTracker
         };
     }   
     
-    /// <summary>
-    /// 判断窗口是否有效且应该被管理
-    /// </summary>
+    // 判断窗口是否有效且应该被管理
     private static bool IsWindowValid(IntPtr hWnd)
     {
         if (!User32.IsWindowVisible(hWnd))
@@ -128,9 +120,7 @@ public class WindowTracker
         return null;
     }
     
-    /// <summary>
-    /// 判断窗口是否在移动
-    /// </summary>
+    // 判断窗口是否在移动
     public bool IsWindowMoving(IntPtr hWnd)
     {
         if (!_windowCache.TryGetValue(hWnd, out var oldInfo))
@@ -156,9 +146,7 @@ public class WindowTracker
         return isMoving;
     }
     
-    /// <summary>
-    /// 清理缓存
-    /// </summary>
+    // 清理缓存
     public void ClearCache()
     {
         _windowCache.Clear();

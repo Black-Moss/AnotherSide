@@ -12,10 +12,9 @@ public class WindowSnapService
     private readonly Dictionary<IntPtr, RECT> _originalLayouts = new();
     private readonly System.Windows.Forms.Timer _checkTimer;
     private SnapSettings _settings;
-    private bool _isRunning;
-    
-    public bool IsRunning => _isRunning;
-    
+
+    public bool IsRunning { get; private set; }
+
     public event Action<string>? OnStatusChanged;
     
     public WindowSnapService(SnapSettings? settings = null)
@@ -30,9 +29,9 @@ public class WindowSnapService
     
     public void Start()
     {
-        if (_isRunning) return;
+        if (IsRunning) return;
         
-        _isRunning = true;
+        IsRunning = true;
         _checkTimer.Start();
         RecordAllWindowLayouts();
         
@@ -41,7 +40,7 @@ public class WindowSnapService
     
     public void Stop()
     {
-        _isRunning = false;
+        IsRunning = false;
         _checkTimer.Stop();
         
         OnStatusChanged?.Invoke("监控已停止");
@@ -53,14 +52,12 @@ public class WindowSnapService
         _checkTimer.Interval = settings.CheckInterval;
     }
     
-    /// <summary>
-    /// 记录所有窗口的原始布局
-    /// </summary>
+    // 记录所有窗口的原始布局
     public void RecordAllWindowLayouts()
     {
         _originalLayouts.Clear();
         
-        var windows = _tracker.GetAllWindows();
+        var windows = WindowTracker.GetAllWindows();
         foreach (var window in windows)
         {
             _originalLayouts[window.Handle] = window.Rect;
@@ -69,12 +66,10 @@ public class WindowSnapService
         OnStatusChanged?.Invoke($"已记录 {windows.Count} 个窗口的布局");
     }
     
-    /// <summary>
-    /// 恢复所有窗口到原始布局
-    /// </summary>
+    // 恢复所有窗口到原始布局
     public void RestoreAllWindows()
     {
-        int restoredCount = 0;
+        var restoredCount = 0;
         
         foreach (var kvp in _originalLayouts)
         {
@@ -110,9 +105,9 @@ public class WindowSnapService
     
     private void OnTimerTick(object? sender, EventArgs e)
     {
-        if (!_isRunning) return;
+        if (!IsRunning) return;
         
-        var windows = _tracker.GetAllWindows();
+        var windows = WindowTracker.GetAllWindows();
         
         foreach (var window in windows)
         {
@@ -135,7 +130,8 @@ public class WindowSnapService
         
         if (!_windowStates.TryGetValue(infoHandle, out var state))
         {
-            state = new WindowState { Info = info };
+            // 关键修复：初始化 LastPosition 为当前位置，避免服务启动时误判移动
+            state = new WindowState(info);
             _windowStates[infoHandle] = state;
         }
         
@@ -167,12 +163,34 @@ public class WindowSnapService
     // 检测窗口是否正在被拖拽
     private void CheckDragging(WindowState state)
     {
-        var currentRect = state.Info.Rect;
-        if (!IsWindowMoving(state.Info)) return;
+        // 关键修复：只有当窗口正在移动，且原本不在边缘附近时，才进入拖拽状态
+        // 这样可以避免：
+        // 1. 服务启动时误判（因为 LastPosition 已初始化为当前位置）
+        // 2. 窗口原本就在边缘附近时误触发
+        if (!IsWindowMoving(state.Info))
+        {
+            return;
+        }
 
+        // 检查窗口原本是否在边缘附近
+        var previousEdge = WindowTracker.GetNearEdge(state.Info.Handle, _settings.SnapDistance);
+        var wasNearEdge = previousEdge.HasValue;
+        
+        if (wasNearEdge)
+        {
+            // 窗口原本就在边缘附近，不触发吸附流程
+            // 更新位置继续跟踪
+            state.LastPosition = state.Info.Rect;
+            state.LastMoveTime = DateTime.UtcNow;
+            state.WasNearEdgeWhenMoveStarted = true;
+            return;
+        }
+
+        // 窗口正在移动且原本不在边缘，进入拖拽状态
         state.SnapState = WindowSnapState.Dragging;
-        state.LastPosition = currentRect;
+        state.LastPosition = state.Info.Rect;
         state.LastMoveTime = DateTime.UtcNow;
+        state.WasNearEdgeWhenMoveStarted = false;
     }
     
     // 检测窗口是否靠近边缘
@@ -186,21 +204,46 @@ public class WindowSnapService
             
             if (nearEdge.HasValue)
             {
-                state.SnapState = WindowSnapState.NearEdge;
-                state.SnappedEdge = nearEdge.Value;
-                state.NearEdgeStartTime = DateTime.Now;
+                // 关键检查：只有当窗口原本不在边缘附近时，才触发吸附
+                // 这确保了只有"主动拖到边缘"才会吸附，而"原本在边缘"不会
+                if (!state.WasNearEdgeWhenMoveStarted)
+                {
+                    state.SnapState = WindowSnapState.NearEdge;
+                    state.SnappedEdge = nearEdge.Value;
+                    state.NearEdgeStartTime = DateTime.UtcNow;
+                }
+                else
+                {
+                    // 窗口原本就在边缘附近，回到正常状态
+                    state.SnapState = WindowSnapState.Normal;
+                    state.WasNearEdgeWhenMoveStarted = false;
+                }
             }
             else
             {
                 // 不在边缘，回到正常状态
                 state.SnapState = WindowSnapState.Normal;
+                state.WasNearEdgeWhenMoveStarted = false;
             }
         }
         else
         {
-            // 更新最后移动位置和时间
-            state.LastPosition = state.Info.Rect;
-            state.LastMoveTime = DateTime.Now;
+            // 窗口仍在移动，检查是否已移出检测范围（远离所有边缘）
+            var nearEdge = WindowTracker.GetNearEdge(state.Info.Handle, _settings.SnapDistance);
+            
+            if (!nearEdge.HasValue)
+            {
+                // 窗口已移出检测范围，排除出吸附检测
+                // 除非重新靠近边缘，否则不再触发吸附
+                state.SnapState = WindowSnapState.Normal;
+                state.WasNearEdgeWhenMoveStarted = false;
+            }
+            else
+            {
+                // 窗口仍在边缘附近，继续跟踪
+                state.LastPosition = state.Info.Rect;
+                state.LastMoveTime = DateTime.UtcNow;
+            }
         }
     }
     
@@ -310,16 +353,18 @@ public class WindowSnapService
         
         var screenBounds = ScreenHelper.GetScreenBounds(state.Info.Handle);
         
+        var threshold = _settings.PopupThreshold;
+        
         var shouldPopup = state.SnappedEdge switch
         {
-            EdgeType.Left => cursorPos.X <= 10,
-            EdgeType.Right => cursorPos.X >= screenBounds.Right - 10,
-            EdgeType.Top => cursorPos.Y <= 10,
-            EdgeType.Bottom => cursorPos.Y >= screenBounds.Bottom - 10,
-            EdgeType.TopLeft => cursorPos is { X: <= 10, Y: <= 10 },
-            EdgeType.TopRight => cursorPos.X >= screenBounds.Right - 10 && cursorPos.Y <= 10,
-            EdgeType.BottomLeft => cursorPos.X <= 10 && cursorPos.Y >= screenBounds.Bottom - 10,
-            EdgeType.BottomRight => cursorPos.X >= screenBounds.Right - 10 && cursorPos.Y >= screenBounds.Bottom - 10,
+            EdgeType.Left => cursorPos.X <= threshold,
+            EdgeType.Right => cursorPos.X >= screenBounds.Right - threshold,
+            EdgeType.Top => cursorPos.Y <= threshold,
+            EdgeType.Bottom => cursorPos.Y >= screenBounds.Bottom - threshold,
+            EdgeType.TopLeft => cursorPos.X <= threshold && cursorPos.Y <= threshold,
+            EdgeType.TopRight => cursorPos.X >= screenBounds.Right - threshold && cursorPos.Y <= threshold,
+            EdgeType.BottomLeft => cursorPos.X <= threshold && cursorPos.Y >= screenBounds.Bottom - threshold,
+            EdgeType.BottomRight => cursorPos.X >= screenBounds.Right - threshold && cursorPos.Y >= screenBounds.Bottom - threshold,
             _ => false
         };
         
@@ -347,10 +392,17 @@ public class WindowSnapService
         OnStatusChanged?.Invoke("窗口已弹出");
     }
     
-    // 检测窗口是否在移动
+    // 检测窗口是否被鼠标拖动
+    // 关键改进：只有鼠标左键按下 + 窗口位置变化才算拖动
+    // 这避免了程序自动移动窗口（如最大化、动画等）被误判为拖动
     private bool IsWindowMoving(WindowInfo window)
     {
         if (!_windowStates.TryGetValue(window.Handle, out var state))
+            return false;
+        
+        // 检查鼠标左键是否按下
+        var isLeftButtonDown = (User32.GetAsyncKeyState(User32.VK_LBUTTON) & 0x8000) != 0;
+        if (!isLeftButtonDown)
             return false;
         
         var prevPos = state.LastPosition;
@@ -358,7 +410,7 @@ public class WindowSnapService
         
         if (moving)
         {
-            state.LastMoveTime = DateTime.Now;
+            state.LastMoveTime = DateTime.UtcNow;
         }
         
         return moving;

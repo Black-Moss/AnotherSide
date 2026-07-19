@@ -144,6 +144,13 @@ public static partial class User32
     public static partial bool SystemParametersInfo(uint uiAction, uint uiParam, ref RECT pvParam, uint fWinIni);
     
     public const uint SPI_GETWORKAREA = 0x0030;
+    
+    // 获取异步键状态（用于检测鼠标按键是否按下）
+    [LibraryImport("user32.dll")]
+    public static partial short GetAsyncKeyState(int vKey);
+    
+    // 虚拟键码
+    public const int VK_LBUTTON = 0x01; // 鼠标左键
 }
 
 // 矩形结构

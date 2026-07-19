@@ -3,56 +3,43 @@ using AnotherSide.Native;
 
 namespace AnotherSide.Helpers;
 
-/// <summary>
-/// 屏幕辅助类
-/// </summary>
+// 屏幕辅助类
 public static class ScreenHelper
 {
-    /// <summary>
-    /// 获取指定窗口所在的屏幕
-    /// </summary>
+    // 获取指定窗口所在的屏幕
     public static Screen? GetScreen(IntPtr hWnd)
     {
-        var monitor = Native.NativeMethods.MonitorFromWindow(hWnd, Native.NativeMethods.MONITOR_DEFAULTTONEAREST);
-        var monitorInfo = new Native.NativeMethods.MONITORINFO();
+        var monitor = NativeMethods.MonitorFromWindow(hWnd, NativeMethods.MONITOR_DEFAULTTONEAREST);
+        var monitorInfo = new NativeMethods.MONITORINFO();
         monitorInfo.cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf(monitorInfo);
-        
-        if (Native.NativeMethods.GetMonitorInfo(monitor, ref monitorInfo))
-        {
-            var rect = monitorInfo.rcMonitor;
-            return Screen.FromRectangle(new Rectangle(rect.Left, rect.Top, rect.Width, rect.Height));
-        }
-        
-        return Screen.PrimaryScreen;
+
+        if (!NativeMethods.GetMonitorInfo(monitor, ref monitorInfo)) return Screen.PrimaryScreen;
+        var rect = monitorInfo.rcMonitor;
+        return Screen.FromRectangle(new Rectangle(rect.Left, rect.Top, rect.Width, rect.Height));
+
     }
     
-    /// <summary>
-    /// 获取屏幕工作区域（排除任务栏）
-    /// </summary>
+    // 获取屏幕工作区域（排除任务栏）
     public static Rectangle GetWorkingArea(IntPtr hWnd)
     {
         var screen = GetScreen(hWnd);
         return screen?.WorkingArea ?? Screen.PrimaryScreen.WorkingArea;
     }
     
-    /// <summary>
-    /// 获取屏幕边界
-    /// </summary>
+    // 获取屏幕边界
     public static Rectangle GetScreenBounds(IntPtr hWnd)
     {
         var screen = GetScreen(hWnd);
         return screen?.Bounds ?? Screen.PrimaryScreen.Bounds;
     }
     
-    /// <summary>
-    /// 获取任务栏位置
-    /// </summary>
-    public static AnotherSide.Native.Shell32.APPBARDATA? GetTaskbarPosition()
+    // 获取任务栏位置
+    public static Shell32.APPBARDATA? GetTaskbarPosition()
     {
-        var abd = new AnotherSide.Native.Shell32.APPBARDATA();
+        var abd = new Shell32.APPBARDATA();
         abd.cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf(abd);
         
-        IntPtr result = AnotherSide.Native.Shell32.SHAppBarMessage(AnotherSide.Native.Shell32.ABM_GETTASKBARPOS, ref abd);
+        var result = Shell32.SHAppBarMessage(Shell32.ABM_GETTASKBARPOS, ref abd);
         if (result != IntPtr.Zero)
         {
             return abd;
@@ -61,47 +48,39 @@ public static class ScreenHelper
         return null;
     }
     
-    /// <summary>
-    /// 获取任务栏边缘
-    /// </summary>
-    public static AnotherSide.Models.EdgeType? GetTaskbarEdge()
+    // 获取任务栏边缘
+    public static EdgeType? GetTaskbarEdge()
     {
         var pos = GetTaskbarPosition();
         if (pos.HasValue)
         {
             return pos.Value.uEdge switch
             {
-                AnotherSide.Native.Shell32.ABE_LEFT => AnotherSide.Models.EdgeType.Left,
-                AnotherSide.Native.Shell32.ABE_TOP => AnotherSide.Models.EdgeType.Top,
-                AnotherSide.Native.Shell32.ABE_RIGHT => AnotherSide.Models.EdgeType.Right,
-                AnotherSide.Native.Shell32.ABE_BOTTOM => AnotherSide.Models.EdgeType.Bottom,
+                Shell32.ABE_LEFT => EdgeType.Left,
+                Shell32.ABE_TOP => EdgeType.Top,
+                Shell32.ABE_RIGHT => EdgeType.Right,
+                Shell32.ABE_BOTTOM => EdgeType.Bottom,
                 _ => null
             };
         }
         
         // 默认任务栏在底部
-        return AnotherSide.Models.EdgeType.Bottom;
+        return EdgeType.Bottom;
     }
 }
 
-/// <summary>
-/// 数学计算辅助
-/// </summary>
+// 数学计算辅助
 public static class MathHelper
 {
-    /// <summary>
-    /// 计算两点距离
-    /// </summary>
+    // 计算两点距离
     public static double Distance(Point p1, Point p2)
     {
-        int dx = p1.X - p2.X;
-        int dy = p1.Y - p2.Y;
+        var dx = p1.X - p2.X;
+        var dy = p1.Y - p2.Y;
         return Math.Sqrt(dx * dx + dy * dy);
     }
     
-    /// <summary>
-    /// 计算矩形到边缘的距离
-    /// </summary>
+    // 计算矩形到边缘的距离
     public static int DistanceToEdge(Rectangle rect, EdgeType edge, Rectangle screenBounds)
     {
         return edge switch
@@ -114,29 +93,30 @@ public static class MathHelper
         };
     }
     
-    /// <summary>
-    /// 判断矩形是否靠近边缘
-    /// </summary>
+    // 判断矩形是否靠近边缘
     public static bool IsNearEdge(Rectangle rect, EdgeType edge, Rectangle screenBounds, int threshold)
     {
         return DistanceToEdge(rect, edge, screenBounds) <= threshold;
     }
     
-    /// <summary>
-    /// 判断矩形是否靠近角落
-    /// </summary>
+    // 判断矩形是否靠近角落
     public static EdgeType? GetNearCorner(Rectangle rect, Rectangle screenBounds, int threshold)
     {
-        bool nearLeft = IsNearEdge(rect, EdgeType.Left, screenBounds, threshold);
-        bool nearRight = IsNearEdge(rect, EdgeType.Right, screenBounds, threshold);
-        bool nearTop = IsNearEdge(rect, EdgeType.Top, screenBounds, threshold);
-        bool nearBottom = IsNearEdge(rect, EdgeType.Bottom, screenBounds, threshold);
-        
-        if (nearTop && nearLeft) return EdgeType.TopLeft;
-        if (nearTop && nearRight) return EdgeType.TopRight;
-        if (nearBottom && nearLeft) return EdgeType.BottomLeft;
-        if (nearBottom && nearRight) return EdgeType.BottomRight;
-        
-        return null;
+        var nearLeft = IsNearEdge(rect, EdgeType.Left, screenBounds, threshold);
+        var nearRight = IsNearEdge(rect, EdgeType.Right, screenBounds, threshold);
+        var nearTop = IsNearEdge(rect, EdgeType.Top, screenBounds, threshold);
+        var nearBottom = IsNearEdge(rect, EdgeType.Bottom, screenBounds, threshold);
+
+        return nearTop switch
+        {
+            true when nearLeft => EdgeType.TopLeft,
+            true when nearRight => EdgeType.TopRight,
+            _ => nearBottom switch
+            {
+                true when nearLeft => EdgeType.BottomLeft,
+                true when nearRight => EdgeType.BottomRight,
+                _ => null
+            }
+        };
     }
 }
