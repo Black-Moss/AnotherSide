@@ -17,6 +17,7 @@ public partial class SettingForm : Form
     private ComboBox _languageCombo;
     private FlowLayoutPanel _languagePanel;
     private Label _languageLabel;
+    private EdgeIndicatorForm _indicator;
 
     private SnapSettings _settings = new();
 
@@ -33,6 +34,7 @@ public partial class SettingForm : Form
         _languageCombo = new ComboBox();
         _languagePanel = new FlowLayoutPanel();
         _languageLabel = new Label();
+        _indicator = new EdgeIndicatorForm();
         InitializeComponent();
         InitializeCustomComponents();
         LoadSettings();
@@ -152,6 +154,19 @@ public partial class SettingForm : Form
                 Invoke(new Action(() => _statusLabel.Text = msg));
             else
                 _statusLabel.Text = msg;
+        };
+        
+        // 订阅边缘状态变化事件（显示/隐藏指示器）
+        _snapService.OnEdgeStateChanged += (info, edge, snapState) =>
+        {
+            if (InvokeRequired)
+            {
+                Invoke(new Action(() => HandleEdgeStateChanged(info, edge, snapState)));
+            }
+            else
+            {
+                HandleEdgeStateChanged(info, edge, snapState);
+            }
         };
 
         // 初始化界面语言
@@ -367,9 +382,22 @@ public partial class SettingForm : Form
         Activate();
     }
 
+    private void HandleEdgeStateChanged(WindowInfo info, EdgeType edge, WindowSnapState snapState)
+    {
+        if (snapState == WindowSnapState.NearEdge && edge != EdgeType.None)
+        {
+            _indicator.ShowIndicator(info, edge);
+        }
+        else
+        {
+            _indicator.Hide();
+        }
+    }
+    
     private void ExitApplication()
     {
         _snapService.Stop();
+        _indicator.Dispose();
         _notifyIcon.Dispose();
         Application.Exit();
     }
@@ -401,6 +429,7 @@ public partial class SettingForm : Form
         if (disposing)
         {
             LocalizationService.Instance.OnLanguageChanged -= OnLanguageChanged;
+            _indicator?.Dispose();
         }
 
         base.Dispose(disposing);

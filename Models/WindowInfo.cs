@@ -17,10 +17,11 @@ public class LanguageInfo(string code)
 // 窗口吸附状态
 public enum WindowSnapState
 {
-    Normal,
-    Dragging,
-    NearEdge,
-    Snapped
+    Normal,     // 正常状态
+    Dragging,   // 拖拽中
+    NearEdge,   // 靠近边缘（显示指示器）
+    Snapped,    // 已吸附（隐藏在边缘）
+    PoppedOut   // 已弹出（显示在屏幕边缘，等待交互）
 }
 
 // 边缘类型

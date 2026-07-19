@@ -151,6 +151,26 @@ public static partial class User32
     
     // 虚拟键码
     public const int VK_LBUTTON = 0x01; // 鼠标左键
+    
+    // 附加/分离线程输入（用于强制切换焦点）
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool AttachThreadInput(uint idAttach, uint idAttachTo, [MarshalAs(UnmanagedType.Bool)] bool fAttach);
+    
+    // 获取当前线程ID
+    [LibraryImport("kernel32.dll")]
+    public static partial uint GetCurrentThreadId();
+    
+    // 模拟键盘输入（用于释放焦点）
+    [LibraryImport("user32.dll")]
+    public static partial void keybd_event(byte bVk, byte bScan, uint dwFlags, nuint dwExtraInfo);
+    
+    public const byte VK_MENU = 0x12; // Alt 键
+    public const uint KEYEVENTF_KEYUP = 0x0002;
+    
+    // 设置焦点
+    [LibraryImport("user32.dll")]
+    public static partial IntPtr SetFocus(IntPtr hWnd);
 }
 
 // 矩形结构

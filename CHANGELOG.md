@@ -2,10 +2,116 @@
 
 ---
 
+## 2026-07-19 - 边缘指示器功能规划
+
+### 需求
+吸附功能"时灵时不灵"，需要一个可视化指示器来：
+1. 显示窗口是否进入**待触发状态**（`NearEdge`）
+2. 箭头指向最近的屏幕边缘
+3. 帮助调试吸附流程
+
+### 设计方案
+
+#### 新增文件：`EdgeIndicatorForm.cs`
+
+一个**透明、置顶、穿透点击**的覆盖窗口，用于绘制边缘指示器。
+
+```
+┌─────────────────────────────────────────────┐
+│ 屏幕                                        │
+│                                             │
+│     ┌──────────┐                            │
+│     │ 窗口     │                            │
+│     │          │ ←→ [→] 指向右边缘          │
+│     │          │                            │
+│     └──────────┘                            │
+│                                             │
+│                                     ┌─┐     │
+│                                     │█│边缘  │
+│                                     └─┘     │
+└─────────────────────────────────────────────┘
+```
+
+#### 显示规则
+
+| 窗口状态 | 指示器行为 |
+|----------|-----------|
+| `Normal` | 隐藏 |
+| `Dragging`（靠近边缘） | 显示半透明箭头，指向最近边缘 |
+| `NearEdge` | 显示高亮箭头 + 倒计时进度条 |
+| `Snapped` | 隐藏 |
+
+#### 箭头样式
+
+```
+左边缘:  ←←← (从窗口左边缘向左)
+右边缘:  →→→ (从窗口右边缘向右)
+上边缘:  ↑↑↑ (从窗口上边缘向上)
+下边缘:  ↓↓↓ (从窗口下边缘向下)
+角落:    ↖ ↗ ↙ ↘ (对角线箭头)
+```
+
+#### 技术实现
+
+```csharp
+// 透明窗口属性
+FormBorderStyle = FormBorderStyle.None;
+ShowInTaskbar = false;
+TopMost = true;
+Opacity = 0.7;
+BackColor = Color.Magenta; // 透明色
+TransparencyKey = Color.Magenta;
+```
+
+#### 与 WindowSnapService 集成
+
+```csharp
+// WindowSnapService 新增事件
+public event Action<WindowInfo, EdgeType, WindowSnapState>? OnEdgeStateChanged;
+
+// CheckNearEdge 中触发
+OnEdgeStateChanged?.Invoke(state.Info, nearEdge.Value, state.SnapState);
+
+// EdgeIndicatorForm 订阅
+_snapService.OnEdgeStateChanged += (info, edge, snapState) =>
+{
+    if (snapState == WindowSnapState.NearEdge)
+        ShowIndicator(info, edge);
+    else
+        HideIndicator();
+};
+```
+
+#### 指示器位置计算
+
+```csharp
+// 箭头始终显示在窗口边缘与屏幕边缘之间的中点
+void UpdatePosition(WindowInfo window, EdgeType edge)
+{
+    var screen = ScreenHelper.GetScreenBounds(window.Handle);
+    
+    switch (edge)
+    {
+        case EdgeType.Left:
+            // 箭头在窗口左边缘左侧
+            indicator.X = window.Left - arrowSize;
+            indicator.Y = window.Top + window.Height / 2;
+            break;
+        case EdgeType.Right:
+            indicator.X = window.Right;
+            indicator.Y = window.Top + window.Height / 2;
+            break;
+        // ... 其他边缘
+    }
+}
+```
+
+---
+
 ## 2026-07-19 - 吸附逻辑 Bug 修复
 
 ### 1. 修复"服务启动时误判移动"
-**文件**: [`WindowState`](Models/WindowInfo.cs)
+**文件**: [`WindowState`](Models/WindowInfo.cs:61)
 
 **问题**: 服务启动时，所有窗口的 `LastPosition` 默认为 `0,0,0,0`，与实际位置差异导致首次检测时误判为"正在移动"。
 
