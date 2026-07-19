@@ -248,7 +248,7 @@ public class WindowSnapService
         // 使用弹出位置计算窗口范围（不是原始位置）
         var width = state.OriginalRect.Width;
         var height = state.OriginalRect.Height;
-        var (popupX, popupY) = GetPopupPosition(state.SnappedEdge, screenBounds, width, height);
+        var (popupX, popupY) = GetPopupPosition(state.Info.Handle, state.SnappedEdge, width, height);
         var windowTop = popupY;
         var windowBottom = popupY + height;
         var windowLeft = popupX;
@@ -298,31 +298,52 @@ public class WindowSnapService
         if (!User32.GetWindowRect(hWnd, out var rect))
             return;
         
-        // 检查窗口是否仍在屏幕边缘位置（防止用户移动窗口后仍被缩回）
-        var screenBounds = ScreenHelper.GetScreenBounds(hWnd);
+        // 检查窗口是否仍在边缘位置（使用工作区域，与弹出位置一致）
+        var workingArea = ScreenHelper.GetWorkingArea(hWnd);
         bool stillNearEdge = state.SnappedEdge switch
         {
-            EdgeType.Left => rect.Left <= screenBounds.Left + 10,
-            EdgeType.Right => rect.Right >= screenBounds.Right - 10,
-            EdgeType.Top => rect.Top <= screenBounds.Top + 10,
-            EdgeType.Bottom => rect.Bottom >= screenBounds.Bottom - 10,
+            EdgeType.Left => rect.Left <= workingArea.Left + 10,
+            EdgeType.Right => rect.Right >= workingArea.Right - 10,
+            EdgeType.Top => rect.Top <= workingArea.Top + 10,
+            EdgeType.Bottom => rect.Bottom >= workingArea.Bottom - 10,
+            EdgeType.TopLeft => rect.Left <= workingArea.Left + 10 || rect.Top <= workingArea.Top + 10,
+            EdgeType.TopRight => rect.Right >= workingArea.Right - 10 || rect.Top <= workingArea.Top + 10,
+            EdgeType.BottomLeft => rect.Left <= workingArea.Left + 10 || rect.Bottom >= workingArea.Bottom - 10,
+            EdgeType.BottomRight => rect.Right >= workingArea.Right - 10 || rect.Bottom >= workingArea.Bottom - 10,
             _ => false
         };
         
         if (!stillNearEdge)
         {
-            // 窗口已被用户移动，重置状态
             state.SnapState = WindowSnapState.Normal;
             state.IsHidden = false;
             state.SnappedEdge = EdgeType.None;
             return;
         }
         
-        // 鼠标不在窗口内 → 缩回
+        // 检查鼠标是否在窗口范围内或任务栏区域
         bool cursorInWindow = cursorPos.X >= rect.Left && cursorPos.X <= rect.Right &&
                               cursorPos.Y >= rect.Top && cursorPos.Y <= rect.Bottom;
         
+        // 如果鼠标不在窗口内，检查是否在任务栏区域（屏幕边缘附近）
+        bool cursorInTaskbarArea = false;
         if (!cursorInWindow)
+        {
+            cursorInTaskbarArea = state.SnappedEdge switch
+            {
+                // 左侧任务栏：鼠标在工作区域左侧之外
+                EdgeType.Left => cursorPos.X < workingArea.Left,
+                // 右侧任务栏：鼠标在工作区域右侧之外
+                EdgeType.Right => cursorPos.X > workingArea.Right,
+                // 顶部任务栏：鼠标在工作区域顶部之外
+                EdgeType.Top => cursorPos.Y < workingArea.Top,
+                // 底部任务栏：鼠标在工作区域底部之外
+                EdgeType.Bottom => cursorPos.Y > workingArea.Bottom,
+                _ => false
+            };
+        }
+        
+        if (!cursorInWindow && !cursorInTaskbarArea)
             SnapBackWindow(state);
     }
     
@@ -355,13 +376,11 @@ public class WindowSnapService
         if (User32.IsIconic(hWnd))
             User32.ShowWindow(hWnd, User32.SW_RESTORE);
         
-        var screenBounds = ScreenHelper.GetScreenBounds(hWnd);
-        
         var width = state.OriginalRect.Width;
         var height = state.OriginalRect.Height;
         
-        // 计算弹出位置
-        var (x, y) = GetPopupPosition(state.SnappedEdge, screenBounds, width, height);
+        // 计算弹出位置（使用工作区域，考虑任务栏）
+        var (x, y) = GetPopupPosition(hWnd, state.SnappedEdge, width, height);
         
         // 先用 TOPMOST 置顶（覆盖全屏窗口），再改为普通
         User32.SetWindowPos(hWnd, User32.HWND_TOPMOST, x, y, width, height,
@@ -375,19 +394,27 @@ public class WindowSnapService
         OnStatusChanged?.Invoke("窗口已弹出");
     }
     
-    // 计算弹出位置（不依赖 OriginalRect）
-    private (int x, int y) GetPopupPosition(EdgeType edge, Rectangle screenBounds, int width, int height)
+    // 计算弹出位置（使用工作区域，考虑任务栏位置）
+    private (int x, int y) GetPopupPosition(IntPtr hWnd, EdgeType edge, int width, int height)
     {
+        // 使用工作区域（排除任务栏），支持侧边任务栏
+        var workingArea = ScreenHelper.GetWorkingArea(hWnd);
+        
         return edge switch
         {
-            EdgeType.Left => (screenBounds.Left, screenBounds.Top + (screenBounds.Height - height) / 2),
-            EdgeType.Right => (screenBounds.Right - width, screenBounds.Top + (screenBounds.Height - height) / 2),
-            EdgeType.Top => (screenBounds.Left + (screenBounds.Width - width) / 2, screenBounds.Top),
-            EdgeType.Bottom => (screenBounds.Left + (screenBounds.Width - width) / 2, screenBounds.Bottom - height),
-            EdgeType.TopLeft => (screenBounds.Left, screenBounds.Top),
-            EdgeType.TopRight => (screenBounds.Right - width, screenBounds.Top),
-            EdgeType.BottomLeft => (screenBounds.Left, screenBounds.Bottom - height),
-            EdgeType.BottomRight => (screenBounds.Right - width, screenBounds.Bottom - height),
+            // 左侧弹出：贴着工作区域左边缘
+            EdgeType.Left => (workingArea.Left, workingArea.Top + (workingArea.Height - height) / 2),
+            // 右侧弹出：贴着工作区域右边缘
+            EdgeType.Right => (workingArea.Right - width, workingArea.Top + (workingArea.Height - height) / 2),
+            // 上侧弹出：贴着工作区域上边缘
+            EdgeType.Top => (workingArea.Left + (workingArea.Width - width) / 2, workingArea.Top),
+            // 下侧弹出：贴着工作区域下边缘（在任务栏上方）
+            EdgeType.Bottom => (workingArea.Left + (workingArea.Width - width) / 2, workingArea.Bottom - height),
+            // 角落
+            EdgeType.TopLeft => (workingArea.Left, workingArea.Top),
+            EdgeType.TopRight => (workingArea.Right - width, workingArea.Top),
+            EdgeType.BottomLeft => (workingArea.Left, workingArea.Bottom - height),
+            EdgeType.BottomRight => (workingArea.Right - width, workingArea.Bottom - height),
             _ => (0, 0)
         };
     }

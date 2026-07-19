@@ -29,11 +29,6 @@ public class ScreenArrowRenderer : IDisposable
     
     public void Show(WindowInfo window, EdgeType edge)
     {
-        if (_isShown && _lastEdge == edge && _lastWindow == window.Handle)
-            return;
-        
-        Hide();
-        
         if (_originalArrow == null)
             return;
         
@@ -42,6 +37,16 @@ public class ScreenArrowRenderer : IDisposable
         var screenBounds = screen?.Bounds ?? new Rectangle(0, 0, 1920, 1080);
         
         var (pos, angle) = CalculateArrowTransform(windowRect, screenBounds, edge);
+        
+        // 如果箭头已存在且角度相同，只更新位置（避免闪烁）
+        if (_isShown && _arrowForm != null && _lastEdge == edge && _lastWindow == window.Handle)
+        {
+            _arrowForm.Location = pos;
+            return;
+        }
+        
+        // 角度或窗口变化，重新创建
+        Hide();
         
         _arrowForm = new ArrowForm(_originalArrow, angle);
         _arrowForm.Location = pos;
