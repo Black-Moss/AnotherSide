@@ -1,6 +1,5 @@
-using AnotherSide.Models;
-using System.Drawing;
 using System.Drawing.Drawing2D;
+using AnotherSide.Models;
 
 namespace AnotherSide;
 
@@ -9,7 +8,7 @@ public class EdgeIndicatorForm : Form
 {
     private EdgeType _currentEdge = EdgeType.None;
     private Rectangle _windowRect;
-    
+
     public EdgeIndicatorForm()
     {
         FormBorderStyle = FormBorderStyle.None;
@@ -21,11 +20,11 @@ public class EdgeIndicatorForm : Form
         DoubleBuffered = true;
         Size = new Size(200, 200);
         Visible = false;
-        
+
         // 确保句柄创建
         var _ = Handle;
     }
-    
+
     protected override CreateParams CreateParams
     {
         get
@@ -36,36 +35,36 @@ public class EdgeIndicatorForm : Form
             return cp;
         }
     }
-    
+
     // 显示指示器 - 定位在窗口的吸附方向边缘
     public void ShowIndicator(WindowInfo window, EdgeType edge)
     {
         _currentEdge = edge;
         _windowRect = new Rectangle(window.Left, window.Top, window.Width, window.Height);
-        
+
         // 定位在窗口靠近屏幕边缘的一侧
         Location = CalculatePosition(edge);
         Size = new Size(200, 200);
-        
+
         if (!Visible)
             Show();
-        
+
         Invalidate();
         BringToFront();
     }
-    
+
     // 隐藏指示器
     public new void Hide()
     {
         _currentEdge = EdgeType.None;
-        base.Visible = false;
+        Visible = false;
     }
-    
+
     // 计算指示器位置
     private Point CalculatePosition(EdgeType edge)
     {
-        int margin = 10;
-        
+        var margin = 10;
+
         return edge switch
         {
             // 左侧：箭头在窗口左边缘外侧
@@ -100,33 +99,33 @@ public class EdgeIndicatorForm : Form
             _ => new Point(0, 0)
         };
     }
-    
+
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        
+
         var g = e.Graphics;
         g.Clear(Color.Magenta); // 透明背景
-        
+
         if (_currentEdge == EdgeType.None) return;
-        
+
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        
+
         // 绘制3个箭头
-        float dirX = GetDirectionX(_currentEdge);
-        float dirY = GetDirectionY(_currentEdge);
-        
+        var dirX = GetDirectionX(_currentEdge);
+        var dirY = GetDirectionY(_currentEdge);
+
         var positions = GetArrowPositions();
         foreach (var pos in positions)
             DrawArrow(g, pos.X, pos.Y, dirX, dirY);
     }
-    
+
     // 3个箭头的位置（垂直或水平排列）
     private PointF[] GetArrowPositions()
     {
-        float center = 100f; // 200x200 的中心
-        float spread = 40f;
-        
+        var center = 100f; // 200x200 的中心
+        var spread = 40f;
+
         return _currentEdge switch
         {
             EdgeType.Left or EdgeType.Right => // 垂直排列
@@ -147,31 +146,31 @@ public class EdgeIndicatorForm : Form
             ]
         };
     }
-    
+
     // 绘制箭头（线段 + 三角形头部）
     private void DrawArrow(Graphics g, float cx, float cy, float dirX, float dirY)
     {
-        float arrowLength = 60f;
-        float headSize = 20f;
-        
+        var arrowLength = 60f;
+        var headSize = 20f;
+
         using var brush = new SolidBrush(Color.FromArgb(220, 255, 50, 50));
         using var pen = new Pen(Color.FromArgb(220, 255, 50, 50), 3f);
-        
+
         // 箭头线段
-        float tailX = cx - dirX * arrowLength * 0.3f;
-        float tailY = cy - dirY * arrowLength * 0.3f;
-        float tipX = cx + dirX * arrowLength * 0.5f;
-        float tipY = cy + dirY * arrowLength * 0.5f;
-        
+        var tailX = cx - dirX * arrowLength * 0.3f;
+        var tailY = cy - dirY * arrowLength * 0.3f;
+        var tipX = cx + dirX * arrowLength * 0.5f;
+        var tipY = cy + dirY * arrowLength * 0.5f;
+
         g.DrawLine(pen, tailX, tailY, tipX, tipY);
-        
+
         // 箭头头部三角形
-        float angle = MathF.Atan2(dirY, dirX);
-        float perpX = -MathF.Sin(angle) * headSize * 0.5f;
-        float perpY = MathF.Cos(angle) * headSize * 0.5f;
-        float baseX = tipX - dirX * headSize * 0.6f;
-        float baseY = tipY - dirY * headSize * 0.6f;
-        
+        var angle = MathF.Atan2(dirY, dirX);
+        var perpX = -MathF.Sin(angle) * headSize * 0.5f;
+        var perpY = MathF.Cos(angle) * headSize * 0.5f;
+        var baseX = tipX - dirX * headSize * 0.6f;
+        var baseY = tipY - dirY * headSize * 0.6f;
+
         g.FillPolygon(brush, new[]
         {
             new PointF(tipX, tipY),
@@ -179,20 +178,26 @@ public class EdgeIndicatorForm : Form
             new PointF(baseX - perpX, baseY - perpY)
         });
     }
-    
-    private float GetDirectionX(EdgeType edge) => edge switch
+
+    private float GetDirectionX(EdgeType edge)
     {
-        EdgeType.Left => -1f, EdgeType.Right => 1f,
-        EdgeType.TopLeft => -0.7f, EdgeType.TopRight => 0.7f,
-        EdgeType.BottomLeft => -0.7f, EdgeType.BottomRight => 0.7f,
-        _ => 0f
-    };
-    
-    private float GetDirectionY(EdgeType edge) => edge switch
+        return edge switch
+        {
+            EdgeType.Left => -1f, EdgeType.Right => 1f,
+            EdgeType.TopLeft => -0.7f, EdgeType.TopRight => 0.7f,
+            EdgeType.BottomLeft => -0.7f, EdgeType.BottomRight => 0.7f,
+            _ => 0f
+        };
+    }
+
+    private float GetDirectionY(EdgeType edge)
     {
-        EdgeType.Top => -1f, EdgeType.Bottom => 1f,
-        EdgeType.TopLeft => -0.7f, EdgeType.TopRight => -0.7f,
-        EdgeType.BottomLeft => 0.7f, EdgeType.BottomRight => 0.7f,
-        _ => 0f
-    };
+        return edge switch
+        {
+            EdgeType.Top => -1f, EdgeType.Bottom => 1f,
+            EdgeType.TopLeft => -0.7f, EdgeType.TopRight => -0.7f,
+            EdgeType.BottomLeft => 0.7f, EdgeType.BottomRight => 0.7f,
+            _ => 0f
+        };
+    }
 }

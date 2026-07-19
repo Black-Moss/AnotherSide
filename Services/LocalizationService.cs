@@ -1,47 +1,48 @@
-namespace AnotherSide.Services;
-
+using System.Diagnostics;
 using System.Text.Json;
 using AnotherSide.Models;
 
+namespace AnotherSide.Services;
+
 /// <summary>
-/// 本地化服务 - JSON实现
+///     本地化服务 - JSON实现
 /// </summary>
 public class LocalizationService
 {
     private static LocalizationService? _instance;
-    public static LocalizationService Instance => _instance ??= new LocalizationService();
-    
-    private Dictionary<string, string> _strings = new();
-    private string _currentCulture = "zh-CN";
     private readonly string _resourcesPath;
-    
-    public event Action? OnLanguageChanged;
-    
+
+    private Dictionary<string, string> _strings = new();
+
     private LocalizationService()
     {
         _resourcesPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources");
         LoadLanguage("zh-CN");
     }
-    
+
+    public static LocalizationService Instance => _instance ??= new LocalizationService();
+
     /// <summary>
-    /// 当前语言
+    ///     当前语言
     /// </summary>
-    public string CurrentCulture => _currentCulture;
-    
+    public string CurrentCulture { get; private set; } = "zh-CN";
+
+    public event Action? OnLanguageChanged;
+
     /// <summary>
-    /// 设置语言
+    ///     设置语言
     /// </summary>
     public void SetLanguage(string cultureName)
     {
-        if (_currentCulture == cultureName) return;
-        
-        _currentCulture = cultureName;
+        if (CurrentCulture == cultureName) return;
+
+        CurrentCulture = cultureName;
         LoadLanguage(cultureName);
         OnLanguageChanged?.Invoke();
     }
-    
+
     /// <summary>
-    /// 加载语言文件
+    ///     加载语言文件
     /// </summary>
     private void LoadLanguage(string cultureName)
     {
@@ -52,33 +53,27 @@ public class LocalizationService
             {
                 var json = File.ReadAllText(path);
                 var loaded = JsonSerializer.Deserialize<Dictionary<string, string>>(json);
-                if (loaded != null)
-                {
-                    _strings = loaded;
-                }
+                if (loaded != null) _strings = loaded;
             }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Failed to load language: {ex.Message}");
-            _strings = new();
+            Debug.WriteLine($"Failed to load language: {ex.Message}");
+            _strings = new Dictionary<string, string>();
         }
     }
-    
+
     /// <summary>
-    /// 获取本地化字符串
+    ///     获取本地化字符串
     /// </summary>
     public string GetString(string key)
     {
-        if (_strings.TryGetValue(key, out var value))
-        {
-            return value;
-        }
+        if (_strings.TryGetValue(key, out var value)) return value;
         return key;
     }
-    
+
     /// <summary>
-    /// 获取本地化字符串（带格式化参数）
+    ///     获取本地化字符串（带格式化参数）
     /// </summary>
     public string GetString(string key, params object[] args)
     {
@@ -92,14 +87,14 @@ public class LocalizationService
             return format;
         }
     }
-    
+
     /// <summary>
-    /// 获取支持的语言列表
+    ///     获取支持的语言列表
     /// </summary>
     public List<LanguageInfo> GetSupportedCultures()
     {
         var cultures = new List<LanguageInfo>();
-        
+
         try
         {
             if (Directory.Exists(_resourcesPath))
@@ -112,31 +107,35 @@ public class LocalizationService
                     {
                         cultures.Add(new LanguageInfo(name));
                     }
-                    catch { }
+                    catch
+                    {
+                    }
                 }
             }
         }
-        catch { }
-        
+        catch
+        {
+        }
+
         return cultures;
     }
 }
 
 /// <summary>
-/// 本地化扩展方法
+///     本地化扩展方法
 /// </summary>
 public static class LocalizationExtensions
 {
     /// <summary>
-    /// 获取本地化字符串
+    ///     获取本地化字符串
     /// </summary>
     public static string _(this string key)
     {
         return LocalizationService.Instance.GetString(key);
     }
-    
+
     /// <summary>
-    /// 获取本地化字符串（带格式化参数）
+    ///     获取本地化字符串（带格式化参数）
     /// </summary>
     public static string _(this string key, params object[] args)
     {

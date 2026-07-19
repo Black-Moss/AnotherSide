@@ -1,43 +1,44 @@
+using AnotherSide.Helpers;
 using AnotherSide.Models;
 using AnotherSide.Native;
-using AnotherSide.Helpers;
+using Timer = System.Windows.Forms.Timer;
 
 namespace AnotherSide.Services;
 
 // 窗口吸附服务 - 核心功能实现
 public class WindowSnapService
 {
+    private const int SnapBackCooldownMs = 500;
+    private readonly Timer _checkTimer;
+    private readonly Dictionary<IntPtr, RECT> _originalLayouts = new();
+
+    // 冷却机制（防止快速循环）
+    private readonly Dictionary<IntPtr, DateTime> _snapBackCooldowns = new();
     private readonly WindowTracker _tracker;
     private readonly Dictionary<IntPtr, WindowState> _windowStates = new();
-    private readonly Dictionary<IntPtr, RECT> _originalLayouts = new();
-    private readonly System.Windows.Forms.Timer _checkTimer;
-    private SnapSettings _settings;
+    private bool _isDragging;
 
     // 鼠标状态
     private bool _isMouseDown;
+    private SnapSettings _settings;
     private IntPtr _trackedWindow;
     private RECT _trackedWindowStartRect;
-    private bool _isDragging;
-    
-    // 冷却机制（防止快速循环）
-    private readonly Dictionary<IntPtr, DateTime> _snapBackCooldowns = new();
-    private const int SnapBackCooldownMs = 500;
+
+    public WindowSnapService(SnapSettings? settings = null)
+    {
+        _tracker = new WindowTracker();
+        _settings = settings ?? new SnapSettings();
+
+        _checkTimer = new Timer();
+        _checkTimer.Interval = _settings.CheckInterval;
+        _checkTimer.Tick += OnTimerTick;
+    }
 
     public bool IsRunning { get; private set; }
 
     public event Action<string>? OnStatusChanged;
     public event Action<WindowInfo, EdgeType, WindowSnapState>? OnEdgeStateChanged;
-    
-    public WindowSnapService(SnapSettings? settings = null)
-    {
-        _tracker = new WindowTracker();
-        _settings = settings ?? new SnapSettings();
-        
-        _checkTimer = new System.Windows.Forms.Timer();
-        _checkTimer.Interval = _settings.CheckInterval;
-        _checkTimer.Tick += OnTimerTick;
-    }
-    
+
     public void Start()
     {
         if (IsRunning) return;
@@ -46,20 +47,20 @@ public class WindowSnapService
         RecordAllWindowLayouts();
         OnStatusChanged?.Invoke("监控已启动");
     }
-    
+
     public void Stop()
     {
         IsRunning = false;
         _checkTimer.Stop();
         OnStatusChanged?.Invoke("监控已停止");
     }
-    
+
     public void UpdateSettings(SnapSettings settings)
     {
         _settings = settings;
         _checkTimer.Interval = settings.CheckInterval;
     }
-    
+
     public void RecordAllWindowLayouts()
     {
         _originalLayouts.Clear();
@@ -68,12 +69,11 @@ public class WindowSnapService
             _originalLayouts[window.Handle] = window.Rect;
         OnStatusChanged?.Invoke($"已记录 {windows.Count} 个窗口的布局");
     }
-    
+
     public void RestoreAllWindows()
     {
         var restoredCount = 0;
         foreach (var kvp in _originalLayouts)
-        {
             try
             {
                 if (User32.IsWindowVisible(kvp.Key))
@@ -86,15 +86,54 @@ public class WindowSnapService
                 }
             }
             catch { }
+
+        ResetAllStates();
+        OnStatusChanged?.Invoke($"已恢复 {restoredCount} 个窗口");
+    }
+    
+    /// <summary>
+    /// 只恢复被吸附的窗口（不影响用户其他窗口布局）
+    /// </summary>
+    public void RestoreSnappedWindows()
+    {
+        var restoredCount = 0;
+        
+        foreach (var kvp in _windowStates)
+        {
+            if (kvp.Value.SnapState != WindowSnapState.Snapped)
+                continue;
+            
+            var hWnd = kvp.Key;
+            var state = kvp.Value;
+            
+            try
+            {
+                if (User32.IsWindowVisible(hWnd))
+                {
+                    User32.ShowWindow(hWnd, User32.SW_RESTORE);
+                    User32.SetWindowPos(hWnd, User32.HWND_TOP,
+                        state.OriginalRect.Left, state.OriginalRect.Top,
+                        state.OriginalRect.Width, state.OriginalRect.Height,
+                        User32.SWP_NOZORDER | User32.SWP_NOACTIVATE);
+                    restoredCount++;
+                }
+            }
+            catch { }
         }
+        
+        ResetAllStates();
+        OnStatusChanged?.Invoke($"已恢复 {restoredCount} 个被吸附的窗口");
+    }
+    
+    private void ResetAllStates()
+    {
         foreach (var state in _windowStates.Values) state.Reset();
         _windowStates.Clear();
         _snapBackCooldowns.Clear();
         _isDragging = false;
         _trackedWindow = IntPtr.Zero;
-        OnStatusChanged?.Invoke($"已恢复 {restoredCount} 个窗口");
     }
-    
+
     private void OnTimerTick(object? sender, EventArgs e)
     {
         if (!IsRunning) return;
@@ -110,13 +149,13 @@ public class WindowSnapService
             OnStatusChanged?.Invoke($"处理失败: {ex.Message}");
         }
     }
-    
+
     // ========== 鼠标状态 ==========
-    
+
     private void UpdateMouseState()
     {
-        bool nowDown = (User32.GetAsyncKeyState(User32.VK_LBUTTON) & 0x8000) != 0;
-        
+        var nowDown = (User32.GetAsyncKeyState(User32.VK_LBUTTON) & 0x8000) != 0;
+
         if (nowDown && !_isMouseDown)
         {
             _trackedWindow = User32.GetForegroundWindow();
@@ -130,32 +169,32 @@ public class WindowSnapService
             _isDragging = false;
             _trackedWindow = IntPtr.Zero;
         }
-        
+
         _isMouseDown = nowDown;
     }
-    
+
     // ========== 拖拽检测 ==========
-    
+
     private void UpdateTrackedWindow()
     {
         if (!_isMouseDown || _trackedWindow == IntPtr.Zero)
             return;
-        
+
         if (User32.GetWindowRect(_trackedWindow, out var currentRect))
         {
-            bool hasMoved = currentRect.Left != _trackedWindowStartRect.Left ||
-                            currentRect.Top != _trackedWindowStartRect.Top;
+            var hasMoved = currentRect.Left != _trackedWindowStartRect.Left ||
+                           currentRect.Top != _trackedWindowStartRect.Top;
             if (hasMoved) _isDragging = true;
         }
-        
+
         if (!_isDragging)
             return;
-        
+
         var windowInfo = WindowTracker.GetWindowInfo(_trackedWindow);
         if (windowInfo == null) return;
-        
+
         var nearEdge = WindowTracker.GetNearEdge(_trackedWindow, _settings.SnapDistance);
-        
+
         if (nearEdge.HasValue)
         {
             if (!_windowStates.TryGetValue(_trackedWindow, out var state))
@@ -163,6 +202,7 @@ public class WindowSnapService
                 state = new WindowState(windowInfo);
                 _windowStates[_trackedWindow] = state;
             }
+
             state.Info = windowInfo;
             state.SnapState = WindowSnapState.NearEdge;
             state.SnappedEdge = nearEdge.Value;
@@ -178,15 +218,15 @@ public class WindowSnapService
             }
         }
     }
-    
+
     private void HandleMouseRelease()
     {
         if (_trackedWindow == IntPtr.Zero) return;
-        
+
         OnEdgeStateChanged?.Invoke(
             _windowStates.TryGetValue(_trackedWindow, out var s) ? s.Info : new WindowInfo { Handle = _trackedWindow },
             EdgeType.None, WindowSnapState.Normal);
-        
+
         if (_isDragging &&
             _windowStates.TryGetValue(_trackedWindow, out var state) &&
             state.SnapState == WindowSnapState.NearEdge)
@@ -202,27 +242,25 @@ public class WindowSnapService
                 state.Reset();
             }
         }
-        
+
         foreach (var kvp in _windowStates)
-        {
             if (kvp.Value.SnapState is not (WindowSnapState.Snapped or WindowSnapState.PoppedOut))
                 kvp.Value.Reset();
-        }
     }
-    
+
     // ========== 吸附/弹出/缩回 ==========
-    
+
     private void CheckSnappedAndPoppedWindows()
     {
         if (!NativeMethods.GetCursorPos(out var cursorPos))
             return;
-        
+
         var now = DateTime.UtcNow;
-        
+
         foreach (var kvp in _windowStates)
         {
             var state = kvp.Value;
-            
+
             switch (state.SnapState)
             {
                 case WindowSnapState.Snapped:
@@ -237,14 +275,14 @@ public class WindowSnapService
             }
         }
     }
-    
+
     // 检测是否需要弹出
     // 关键改进：不仅检查鼠标是否在屏幕边缘，还要检查鼠标是否在窗口的范围内
     private void CheckPopup(WindowState state, NativeMethods.POINT cursorPos)
     {
-        var screenBounds = ScreenHelper.GetScreenBounds(state.Info.Handle);
+        var workingArea = ScreenHelper.GetWorkingArea(state.Info.Handle);
         var threshold = _settings.PopupThreshold;
-        
+
         // 使用弹出位置计算窗口范围（不是原始位置）
         var width = state.OriginalRect.Width;
         var height = state.OriginalRect.Height;
@@ -253,9 +291,9 @@ public class WindowSnapService
         var windowBottom = popupY + height;
         var windowLeft = popupX;
         var windowRight = popupX + width;
-        
+
         // 检查鼠标是否在窗口的范围内
-        bool cursorInWindowRange = state.SnappedEdge switch
+        var cursorInWindowRange = state.SnappedEdge switch
         {
             EdgeType.Left or EdgeType.Right =>
                 cursorPos.Y >= windowTop && cursorPos.Y <= windowBottom,
@@ -265,42 +303,44 @@ public class WindowSnapService
                 true, // 角落不检查范围
             _ => false
         };
-        
+
         if (!cursorInWindowRange)
             return; // 鼠标不在窗口范围内，不弹出
-        
+
         // 检查鼠标是否在边缘检测范围内
-        bool shouldPopup = state.SnappedEdge switch
+        var shouldPopup = state.SnappedEdge switch
         {
             EdgeType.Left => cursorPos.X <= threshold,
-            EdgeType.Right => cursorPos.X >= screenBounds.Right - threshold,
+            EdgeType.Right => cursorPos.X >= workingArea.Right - threshold,
             EdgeType.Top => cursorPos.Y <= threshold,
-            EdgeType.Bottom => cursorPos.Y >= screenBounds.Bottom - threshold,
+            EdgeType.Bottom => cursorPos.Y >= workingArea.Bottom - threshold,
             EdgeType.TopLeft => cursorPos.X <= threshold && cursorPos.Y <= threshold,
-            EdgeType.TopRight => cursorPos.X >= screenBounds.Right - threshold && cursorPos.Y <= threshold,
-            EdgeType.BottomLeft => cursorPos.X <= threshold && cursorPos.Y >= screenBounds.Bottom - threshold,
-            EdgeType.BottomRight => cursorPos.X >= screenBounds.Right - threshold && cursorPos.Y >= screenBounds.Bottom - threshold,
+            EdgeType.TopRight => cursorPos.X >= workingArea.Right - threshold && cursorPos.Y <= threshold,
+            EdgeType.BottomLeft => cursorPos.X <= threshold && cursorPos.Y >= workingArea.Bottom - threshold,
+            EdgeType.BottomRight => cursorPos.X >= workingArea.Right - threshold &&
+                                    cursorPos.Y >= workingArea.Bottom - threshold,
             _ => false
         };
-        
+
         if (shouldPopup)
         {
-            OnStatusChanged?.Invoke($"[调试] 弹出触发: 鼠标({cursorPos.X},{cursorPos.Y}) 边缘({state.SnappedEdge}) 范围({windowTop}-{windowBottom})");
+            OnStatusChanged?.Invoke(
+                $"[调试] 弹出触发: 鼠标({cursorPos.X},{cursorPos.Y}) 边缘({state.SnappedEdge}) 范围({windowTop}-{windowBottom})");
             PopupWindow(state);
         }
     }
-    
+
     // 检测是否需要缩回
     private void CheckSnapBack(WindowState state, NativeMethods.POINT cursorPos)
     {
         var hWnd = state.Info.Handle;
-        
+
         if (!User32.GetWindowRect(hWnd, out var rect))
             return;
-        
+
         // 检查窗口是否仍在边缘位置（使用工作区域，与弹出位置一致）
         var workingArea = ScreenHelper.GetWorkingArea(hWnd);
-        bool stillNearEdge = state.SnappedEdge switch
+        var stillNearEdge = state.SnappedEdge switch
         {
             EdgeType.Left => rect.Left <= workingArea.Left + 10,
             EdgeType.Right => rect.Right >= workingArea.Right - 10,
@@ -312,7 +352,7 @@ public class WindowSnapService
             EdgeType.BottomRight => rect.Right >= workingArea.Right - 10 || rect.Bottom >= workingArea.Bottom - 10,
             _ => false
         };
-        
+
         if (!stillNearEdge)
         {
             state.SnapState = WindowSnapState.Normal;
@@ -320,86 +360,85 @@ public class WindowSnapService
             state.SnappedEdge = EdgeType.None;
             return;
         }
-        
+
         // 检查鼠标是否在窗口范围内或任务栏区域
-        bool cursorInWindow = cursorPos.X >= rect.Left && cursorPos.X <= rect.Right &&
-                              cursorPos.Y >= rect.Top && cursorPos.Y <= rect.Bottom;
-        
+        var cursorInWindow = cursorPos.X >= rect.Left && cursorPos.X <= rect.Right &&
+                             cursorPos.Y >= rect.Top && cursorPos.Y <= rect.Bottom;
+
         // 如果鼠标不在窗口内，检查是否在任务栏区域（屏幕边缘附近）
-        bool cursorInTaskbarArea = false;
+        var cursorInTaskbarArea = false;
         if (!cursorInWindow)
-        {
             cursorInTaskbarArea = state.SnappedEdge switch
             {
-                // 左侧任务栏：鼠标在工作区域左侧之外
                 EdgeType.Left => cursorPos.X < workingArea.Left,
-                // 右侧任务栏：鼠标在工作区域右侧之外
                 EdgeType.Right => cursorPos.X > workingArea.Right,
-                // 顶部任务栏：鼠标在工作区域顶部之外
                 EdgeType.Top => cursorPos.Y < workingArea.Top,
-                // 底部任务栏：鼠标在工作区域底部之外
                 EdgeType.Bottom => cursorPos.Y > workingArea.Bottom,
+                // 角落：检查鼠标是否在工作区域之外（任一方向）
+                EdgeType.TopLeft => cursorPos.X < workingArea.Left || cursorPos.Y < workingArea.Top,
+                EdgeType.TopRight => cursorPos.X > workingArea.Right || cursorPos.Y < workingArea.Top,
+                EdgeType.BottomLeft => cursorPos.X < workingArea.Left || cursorPos.Y > workingArea.Bottom,
+                EdgeType.BottomRight => cursorPos.X > workingArea.Right || cursorPos.Y > workingArea.Bottom,
                 _ => false
             };
-        }
-        
+
         if (!cursorInWindow && !cursorInTaskbarArea)
             SnapBackWindow(state);
     }
-    
+
     // 吸附窗口（方案F：移到屏幕外，不用 HWND_BOTTOM）
     private void SnapWindow(WindowState state)
     {
         var hWnd = state.Info.Handle;
-        
+
         // 保存当前位置到原始布局（用于恢复）
         _originalLayouts[hWnd] = state.Info.Rect;
-        
+
         var width = state.Info.Width;
         var height = state.Info.Height;
-        
+
         // 移到屏幕外（不改变 z-order，不影响"显示桌面"）
         User32.MoveWindow(hWnd, -10000, state.Info.Top, width, height, true);
-        
+
         state.SnapState = WindowSnapState.Snapped;
         state.IsHidden = true;
-        
+
         OnStatusChanged?.Invoke($"窗口已吸附到 {state.SnappedEdge} 边缘");
     }
-    
+
     // 弹出窗口（方案F：从屏幕外移回来）
     private void PopupWindow(WindowState state)
     {
         var hWnd = state.Info.Handle;
-        
+
         // 先恢复窗口（处理"显示桌面"导致的最小化）
         if (User32.IsIconic(hWnd))
             User32.ShowWindow(hWnd, User32.SW_RESTORE);
-        
+
         var width = state.OriginalRect.Width;
         var height = state.OriginalRect.Height;
-        
+
         // 计算弹出位置（使用工作区域，考虑任务栏）
         var (x, y) = GetPopupPosition(hWnd, state.SnappedEdge, width, height);
-        
+
         // 先用 TOPMOST 置顶（覆盖全屏窗口），再改为普通
         User32.SetWindowPos(hWnd, User32.HWND_TOPMOST, x, y, width, height,
             User32.SWP_NOACTIVATE | User32.SWP_SHOWWINDOW);
         User32.SetWindowPos(hWnd, User32.HWND_NOTOPMOST, x, y, width, height,
             User32.SWP_NOACTIVATE | User32.SWP_SHOWWINDOW);
-        
+
         state.SnapState = WindowSnapState.PoppedOut;
         state.IsHidden = false;
-        
+
         OnStatusChanged?.Invoke("窗口已弹出");
     }
-    
+
     // 计算弹出位置（使用工作区域，考虑任务栏位置）
     private (int x, int y) GetPopupPosition(IntPtr hWnd, EdgeType edge, int width, int height)
     {
         // 使用工作区域（排除任务栏），支持侧边任务栏
         var workingArea = ScreenHelper.GetWorkingArea(hWnd);
-        
+
         return edge switch
         {
             // 左侧弹出：贴着工作区域左边缘
@@ -418,35 +457,35 @@ public class WindowSnapService
             _ => (0, 0)
         };
     }
-    
+
     // 缩回窗口（方案F：移到屏幕外）
     private void SnapBackWindow(WindowState state)
     {
         var hWnd = state.Info.Handle;
-        
+
         var width = state.Info.Width;
         var height = state.Info.Height;
-        
+
         // 移到屏幕外
         User32.MoveWindow(hWnd, -10000, state.Info.Top, width, height, true);
-        
+
         state.SnapState = WindowSnapState.Snapped;
         state.IsHidden = true;
-        
+
         // 设置冷却时间，防止快速循环
         _snapBackCooldowns[hWnd] = DateTime.UtcNow.AddMilliseconds(SnapBackCooldownMs);
-        
+
         OnStatusChanged?.Invoke("窗口已缩回");
     }
-    
+
     // ========== 位置计算 ==========
-    
+
     private (int x, int y) GetEdgePosition(WindowState state, Rectangle screenBounds)
     {
         const int reveal = 5;
         var w = state.Info.Width;
         var h = state.Info.Height;
-        
+
         return state.SnappedEdge switch
         {
             EdgeType.Left => (-w + reveal, state.Info.Top),
@@ -460,12 +499,12 @@ public class WindowSnapService
             _ => (0, 0)
         };
     }
-    
+
     private (int x, int y) GetScreenEdgePosition(WindowState state, Rectangle screenBounds)
     {
         var w = state.OriginalRect.Width;
         var h = state.OriginalRect.Height;
-        
+
         return state.SnappedEdge switch
         {
             EdgeType.Left => (screenBounds.Left, state.OriginalRect.Top),
@@ -479,9 +518,9 @@ public class WindowSnapService
             _ => (0, 0)
         };
     }
-    
+
     // ========== 清理 ==========
-    
+
     private void CleanupWindowStates()
     {
         var windows = WindowTracker.GetAllWindows();

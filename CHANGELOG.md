@@ -5,7 +5,9 @@
 ## 2026-07-19 - 边缘指示器功能规划
 
 ### 需求
+
 吸附功能"时灵时不灵"，需要一个可视化指示器来：
+
 1. 显示窗口是否进入**待触发状态**（`NearEdge`）
 2. 箭头指向最近的屏幕边缘
 3. 帮助调试吸附流程
@@ -34,12 +36,12 @@
 
 #### 显示规则
 
-| 窗口状态 | 指示器行为 |
-|----------|-----------|
-| `Normal` | 隐藏 |
-| `Dragging`（靠近边缘） | 显示半透明箭头，指向最近边缘 |
-| `NearEdge` | 显示高亮箭头 + 倒计时进度条 |
-| `Snapped` | 隐藏 |
+| 窗口状态             | 指示器行为           |
+|------------------|-----------------|
+| `Normal`         | 隐藏              |
+| `Dragging`（靠近边缘） | 显示半透明箭头，指向最近边缘  |
+| `NearEdge`       | 显示高亮箭头 + 倒计时进度条 |
+| `Snapped`        | 隐藏              |
 
 #### 箭头样式
 
@@ -111,6 +113,7 @@ void UpdatePosition(WindowInfo window, EdgeType edge)
 ## 2026-07-19 - 吸附逻辑 Bug 修复
 
 ### 1. 修复"服务启动时误判移动"
+
 **文件**: [`WindowState`](Models/WindowInfo.cs:61)
 
 **问题**: 服务启动时，所有窗口的 `LastPosition` 默认为 `0,0,0,0`，与实际位置差异导致首次检测时误判为"正在移动"。
@@ -120,6 +123,7 @@ void UpdatePosition(WindowInfo window, EdgeType edge)
 ---
 
 ### 2. 修复"原本在边缘的窗口误触发吸附"
+
 **文件**: [`CheckDragging`](Services/WindowSnapService.cs:164)、[`CheckNearEdge`](Services/WindowSnapService.cs:197)
 
 **问题**: 窗口原本就在屏幕边缘附近时，服务启动后会误触发吸附流程。
@@ -129,6 +133,7 @@ void UpdatePosition(WindowInfo window, EdgeType edge)
 ---
 
 ### 3. 修复"程序自动移动窗口误触发检测"
+
 **文件**: [`IsWindowMoving`](Services/WindowSnapService.cs:398)、[`User32`](Native/User32.cs:149)
 
 **问题**: 最大化、动画、程序自动移动等场景被误判为用户拖动。
@@ -138,6 +143,7 @@ void UpdatePosition(WindowInfo window, EdgeType edge)
 ---
 
 ### 4. 修复"窗口移出检测范围时状态未重置"
+
 **文件**: [`CheckNearEdge`](Services/WindowSnapService.cs:229)
 
 **问题**: 窗口在 Dragging 状态下移出边缘检测范围后，状态未重置。
@@ -147,6 +153,7 @@ void UpdatePosition(WindowInfo window, EdgeType edge)
 ---
 
 ### 5. 修复"弹出检测阈值硬编码"
+
 **文件**: [`CheckPopup`](Services/WindowSnapService.cs:349)、[`SnapSettings`](Models/WindowInfo.cs:102)
 
 **问题**: 弹出阈值硬编码为 `10px`，用户无法调整。

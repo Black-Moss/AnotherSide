@@ -6,6 +6,7 @@ namespace AnotherSide.Models;
 public class LanguageInfo(string code)
 {
     public string Code { get; } = code;
+
     public string DisplayName { get; } = code switch
     {
         "zh-CN" => "简体中文",
@@ -17,11 +18,11 @@ public class LanguageInfo(string code)
 // 窗口吸附状态
 public enum WindowSnapState
 {
-    Normal,     // 正常状态
-    Dragging,   // 拖拽中
-    NearEdge,   // 靠近边缘（显示指示器）
-    Snapped,    // 已吸附（隐藏在边缘）
-    PoppedOut   // 已弹出（显示在屏幕边缘，等待交互）
+    Normal, // 正常状态
+    Dragging, // 拖拽中
+    NearEdge, // 靠近边缘（显示指示器）
+    Snapped, // 已吸附（隐藏在边缘）
+    PoppedOut // 已弹出（显示在屏幕边缘，等待交互）
 }
 
 // 边缘类型
@@ -49,7 +50,7 @@ public class WindowInfo
     public bool IsVisible { get; set; }
     public bool IsMinimized { get; set; }
     public bool IsMaximized { get; set; }
-    
+
     public int Left => Rect.Left;
     public int Top => Rect.Top;
     public int Right => Rect.Right;
@@ -92,28 +93,28 @@ public class SnapSettings
 {
     // 吸附距离（像素）
     public int SnapDistance { get; set; } = 20;
-    
+
     // 吸附停留时间（毫秒）
     public int SnapDelay { get; set; } = 500;
-    
+
     // 检测间隔（毫秒）
     public int CheckInterval { get; set; } = 50;
-    
+
     // 弹出检测阈值（像素）- 光标距屏幕边缘多远时触发弹出
     public int PopupThreshold { get; set; } = 15;
-    
+
     // 启用的边缘
     public List<EdgeType> EnabledEdges { get; set; } = [EdgeType.Left, EdgeType.Right, EdgeType.Top, EdgeType.Bottom];
-    
+
     // 白名单（为空则管理所有窗口）
     public List<string> WhiteList { get; set; } = [];
-    
+
     // 黑名单
     public List<string> BlackList { get; set; } = [];
-    
+
     // 开机自启动
     public bool AutoStart { get; set; }
-    
+
     // 显示动画
     public bool ShowAnimation { get; set; } = true;
 }

@@ -1,26 +1,26 @@
-namespace AnotherSide;
+using AnotherSide.Helpers;
+using AnotherSide.Models;
+using AnotherSide.Services;
 
-using Helpers;
-using Models;
-using Services;
+namespace AnotherSide;
 
 // 设置界面
 public partial class SettingForm : Form
 {
-    private WindowSnapService _snapService;
-    private NotifyIcon _notifyIcon;
-    private ContextMenuStrip _contextMenu;
-    private StatusStrip _statusStrip;
-    private ToolStripStatusLabel _statusLabel;
-    private PropertyGrid _propertyGrid;
-    private TableLayoutPanel _mainPanel;
+    private readonly ScreenArrowRenderer _arrowRenderer;
     private FlowLayoutPanel _buttonPanel;
+    private ContextMenuStrip _contextMenu;
     private ComboBox _languageCombo;
-    private FlowLayoutPanel _languagePanel;
     private Label _languageLabel;
-    private ScreenArrowRenderer _arrowRenderer;
+    private FlowLayoutPanel _languagePanel;
+    private TableLayoutPanel _mainPanel;
+    private NotifyIcon _notifyIcon;
+    private PropertyGrid _propertyGrid;
 
     private SnapSettings _settings = new();
+    private WindowSnapService _snapService;
+    private ToolStripStatusLabel _statusLabel;
+    private StatusStrip _statusStrip;
 
     public SettingForm(WindowSnapService snapService)
     {
@@ -129,8 +129,7 @@ public partial class SettingForm : Form
         var btnRestore = new Button { Size = new Size(100, 30), Name = "btnRestore" };
         btnRestore.Click += BtnRestore_Click;
 
-        _buttonPanel.Controls.AddRange(new Control[]
-            { btnCancel, btnOK, btnApply, btnRestore, btnRecord, btnStop, btnStart });
+        _buttonPanel.Controls.AddRange(btnCancel, btnOK, btnApply, btnRestore, btnRecord, btnStop, btnStart);
 
         // 状态栏
         _statusStrip = new StatusStrip();
@@ -156,18 +155,14 @@ public partial class SettingForm : Form
             else
                 _statusLabel.Text = msg;
         };
-        
+
         // 订阅边缘状态变化事件（显示/隐藏指示器）
         _snapService.OnEdgeStateChanged += (info, edge, snapState) =>
         {
             if (InvokeRequired)
-            {
-                Invoke(new Action(() => HandleEdgeStateChanged(info, edge, snapState)));
-            }
+                Invoke(() => HandleEdgeStateChanged(info, edge, snapState));
             else
-            {
                 HandleEdgeStateChanged(info, edge, snapState);
-            }
         };
 
         // 初始化界面语言
@@ -178,9 +173,7 @@ public partial class SettingForm : Form
     {
         _languageCombo.Items.Clear();
         foreach (var culture in LocalizationService.Instance.GetSupportedCultures())
-        {
             _languageCombo.Items.Add(culture.DisplayName);
-        }
 
         // 设置当前语言选中项
         var current = LocalizationService.Instance.CurrentCulture;
@@ -206,21 +199,15 @@ public partial class SettingForm : Form
     {
         var cultures = LocalizationService.Instance.GetSupportedCultures();
         if (_languageCombo.SelectedIndex >= 0 && _languageCombo.SelectedIndex < cultures.Count)
-        {
             LocalizationService.Instance.SetLanguage(cultures[_languageCombo.SelectedIndex].Code);
-        }
     }
 
     private void OnLanguageChanged()
     {
         if (InvokeRequired)
-        {
             Invoke(UpdateUILanguage);
-        }
         else
-        {
             UpdateUILanguage();
-        }
     }
 
     private void UpdateUILanguage()
@@ -235,9 +222,7 @@ public partial class SettingForm : Form
 
         // 按钮文本
         foreach (Control ctrl in _buttonPanel.Controls)
-        {
             if (ctrl is Button btn)
-            {
                 btn.Text = btn.Name switch
                 {
                     "btnStart" => loc.GetString("StartMonitoring"),
@@ -246,8 +231,6 @@ public partial class SettingForm : Form
                     "btnRestore" => loc.GetString("RestoreLayout"),
                     _ => btn.Text
                 };
-            }
-        }
 
         // 取消和确定按钮
         foreach (Control ctrl in _buttonPanel.Controls)
@@ -263,12 +246,8 @@ public partial class SettingForm : Form
 
         // 应用按钮
         foreach (Control ctrl in _buttonPanel.Controls)
-        {
             if (ctrl is Button { Name: "", Text: "应用" } btn)
-            {
                 btn.Text = loc.GetString("Apply");
-            }
-        }
 
         // 托盘菜单
 
@@ -339,7 +318,7 @@ public partial class SettingForm : Form
 
     private void BtnRestore_Click(object? sender, EventArgs e)
     {
-        _snapService.RestoreAllWindows();
+        _snapService.RestoreSnappedWindows();
     }
 
     private void StartMonitoring()
@@ -359,7 +338,6 @@ public partial class SettingForm : Form
     private void UpdateButtonStates()
     {
         foreach (Control ctrl in _buttonPanel.Controls)
-        {
             if (ctrl is Button btn)
             {
                 if (btn.Name == "btnStart")
@@ -367,7 +345,6 @@ public partial class SettingForm : Form
                 if (btn.Name == "btnStop")
                     btn.Enabled = _snapService.IsRunning;
             }
-        }
     }
 
     private void SaveSettings()
@@ -386,17 +363,15 @@ public partial class SettingForm : Form
     private void HandleEdgeStateChanged(WindowInfo info, EdgeType edge, WindowSnapState snapState)
     {
         if (snapState == WindowSnapState.NearEdge && edge != EdgeType.None)
-        {
             _arrowRenderer.Show(info, edge);
-        }
         else
-        {
             _arrowRenderer.Hide();
-        }
     }
-    
+
     private void ExitApplication()
     {
+        // 退出前只恢复被吸附的窗口
+        _snapService.RestoreSnappedWindows();
         _snapService.Stop();
         _arrowRenderer.Dispose();
         _notifyIcon.Dispose();
@@ -407,10 +382,7 @@ public partial class SettingForm : Form
     {
         base.OnResize(e);
 
-        if (WindowState == FormWindowState.Minimized)
-        {
-            Hide();
-        }
+        if (WindowState == FormWindowState.Minimized) Hide();
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)

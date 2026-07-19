@@ -1,10 +1,10 @@
+using System.Text.Json;
+using AnotherSide.Models;
+
 namespace AnotherSide.Services;
 
-using AnotherSide.Models;
-using System.Text.Json;
-
 /// <summary>
-/// 设置管理服务
+///     设置管理服务
 /// </summary>
 public class SettingsService
 {
@@ -13,9 +13,9 @@ public class SettingsService
         "AnotherSide",
         "settings.json"
     );
-    
+
     /// <summary>
-    /// 加载设置
+    ///     加载设置
     /// </summary>
     public static SnapSettings Load()
     {
@@ -31,23 +31,20 @@ public class SettingsService
         {
             // 加载失败时使用默认设置
         }
-        
+
         return new SnapSettings();
     }
-    
+
     /// <summary>
-    /// 保存设置
+    ///     保存设置
     /// </summary>
     public static void Save(SnapSettings settings)
     {
         try
         {
             var directory = Path.GetDirectoryName(SettingsPath);
-            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-            
+            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
+
             var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(SettingsPath, json);
         }
