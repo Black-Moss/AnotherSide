@@ -1,3 +1,4 @@
+using System.Text;
 using AnotherSide.Models;
 using AnotherSide.Native;
 using AnotherSide.Helpers;
@@ -35,43 +36,43 @@ public class WindowTracker
     /// <summary>
     /// 获取指定窗口信息
     /// </summary>
-    public WindowInfo? GetWindowInfo(IntPtr hWnd)
+    public static WindowInfo? GetWindowInfo(IntPtr hWnd)
     {
-        try
-        {
-            if (!User32.GetWindowRect(hWnd, out RECT rect))
-                return null;
-            
-            var titleBuilder = new System.Text.StringBuilder(256);
-            User32.GetWindowText(hWnd, titleBuilder, titleBuilder.Capacity);
-            
-            var classNameBuilder = new System.Text.StringBuilder(256);
-            User32.GetClassName(hWnd, classNameBuilder, classNameBuilder.Capacity);
-            
-            User32.GetWindowThreadProcessId(hWnd, out uint processId);
-            
-            return new WindowInfo
-            {
-                Handle = hWnd,
-                Title = titleBuilder.ToString(),
-                ClassName = classNameBuilder.ToString(),
-                ProcessId = (int)processId,
-                Rect = rect,
-                IsVisible = User32.IsWindowVisible(hWnd),
-                IsMinimized = User32.IsIconic(hWnd),
-                IsMaximized = User32.IsZoomed(hWnd)
-            };
-        }
-        catch
-        {
+        if (hWnd == IntPtr.Zero)
             return null;
-        }
-    }
+
+        if (!User32.GetWindowRect(hWnd, out var rect))
+            return null; // 或者抛出 Win32Exception
+
+        var titleLength = User32.GetWindowTextLengthW(hWnd);
+        var titleBuilder = new StringBuilder(titleLength + 1);
+        if (User32.GetWindowText(hWnd, titleBuilder, titleBuilder.Capacity) == 0)
+            titleBuilder.Clear(); // 可能无标题
+
+        const int classLength = 256; // GetClassName 无直接长度函数，可用 256 或循环尝试
+        var classBuilder = new StringBuilder(classLength + 1);
+        if (User32.GetClassName(hWnd, classBuilder, classBuilder.Capacity) == 0)
+            classBuilder.Clear();
+
+        User32.GetWindowThreadProcessId(hWnd, out var processId);
+
+        return new WindowInfo
+        {
+            Handle = hWnd,
+            Title = titleBuilder.ToString(),
+            ClassName = classBuilder.ToString(),
+            ProcessId = (int)processId,
+            Rect = rect,
+            IsVisible = User32.IsWindowVisible(hWnd),
+            IsMinimized = User32.IsIconic(hWnd),
+            IsMaximized = User32.IsZoomed(hWnd)
+        };
+    }   
     
     /// <summary>
     /// 判断窗口是否有效且应该被管理
     /// </summary>
-    private bool IsWindowValid(IntPtr hWnd)
+    private static bool IsWindowValid(IntPtr hWnd)
     {
         if (!User32.IsWindowVisible(hWnd))
             return false;
@@ -81,8 +82,8 @@ public class WindowTracker
             return false;
         
         // 获取窗口样式
-        uint style = User32.GetWindowLong(hWnd, User32.GWL_STYLE);
-        uint exStyle = User32.GetWindowLong(hWnd, User32.GWL_EXSTYLE);
+        var style = User32.GetWindowLongPtrW(hWnd, User32.GWL_STYLE);
+        var exStyle = User32.GetWindowLongPtrW(hWnd, User32.GWL_EXSTYLE);
         
         // 跳过没有标题栏的窗口
         if ((style & User32.WS_CAPTION) == 0)
@@ -93,20 +94,18 @@ public class WindowTracker
             return false;
         
         // 检查窗口标题
-        int length = User32.GetWindowTextLength(hWnd);
+        var length = User32.GetWindowTextLengthW(hWnd);
         if (length == 0)
             return false;
         
         return true;
     }
     
-    /// <summary>
-    /// 判断窗口是否靠近边缘
-    /// </summary>
-    public EdgeType? GetNearEdge(IntPtr hWnd, int snapDistance)
+    // 判断窗口是否靠近边缘
+    public static EdgeType? GetNearEdge(IntPtr hWnd, int snapDistance)
     {
         var screenBounds = ScreenHelper.GetScreenBounds(hWnd);
-        if (!User32.GetWindowRect(hWnd, out RECT rect))
+        if (!User32.GetWindowRect(hWnd, out var rect))
             return null;
         
         var windowRect = new Rectangle(rect.Left, rect.Top, rect.Width, rect.Height);
@@ -149,7 +148,7 @@ public class WindowTracker
         if (newInfo == null)
             return false;
         
-        bool isMoving = oldInfo.Left != newInfo.Left || oldInfo.Top != newInfo.Top;
+        var isMoving = oldInfo.Left != newInfo.Left || oldInfo.Top != newInfo.Top;
         
         // 更新缓存
         _windowCache[hWnd] = newInfo;

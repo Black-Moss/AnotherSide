@@ -1,15 +1,14 @@
 namespace AnotherSide;
 
-using AnotherSide.Models;
-using AnotherSide.Services;
+using Services;
 
-static class Program
+internal static class Program
 {
     private static WindowSnapService? _snapService;
     private static SettingForm? _settingForm;
 
     [STAThread]
-    static void Main()
+    private static void Main()
     {
         ApplicationConfiguration.Initialize();
         
@@ -26,7 +25,7 @@ static class Program
         }
         
         // 创建设置窗体
-        _settingForm = new SettingForm();
+        _settingForm = new SettingForm(_snapService);
         
         // 运行应用
         Application.Run(_settingForm);

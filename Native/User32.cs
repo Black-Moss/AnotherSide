@@ -2,10 +2,8 @@ using System.Runtime.InteropServices;
 
 namespace AnotherSide.Native;
 
-/// <summary>
-/// User32.dll API 封装
-/// </summary>
-public static class User32
+// User32.dll API 封装
+public static partial class User32
 {
     // 窗口样式常量
     public const int GWL_STYLE = -16;
@@ -49,140 +47,106 @@ public static class User32
     public const int SW_SHOWNA = 8;
     public const int SW_RESTORE = 9;
     
-    /// <summary>
-    /// 枚举所有窗口
-    /// </summary>
-    [DllImport("user32.dll", SetLastError = true)]
-    public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+    // 枚举所有窗口
+    [LibraryImport("user32.dll", EntryPoint = "EnumWindows", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
     
     public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
     
-    /// <summary>
-    /// 获取窗口矩形
-    /// </summary>
-    [DllImport("user32.dll", SetLastError = true)]
-    public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+    // 获取窗口矩形
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
     
-    /// <summary>
-    /// 设置窗口位置
-    /// </summary>
-    [DllImport("user32.dll", SetLastError = true)]
-    public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+    // 设置窗口位置
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
     
-    /// <summary>
-    /// 移动窗口
-    /// </summary>
-    [DllImport("user32.dll", SetLastError = true)]
-    public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);
+    // 移动窗口
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, [MarshalAs(UnmanagedType.Bool)] bool bRepaint);
     
-    /// <summary>
-    /// 显示窗口
-    /// </summary>
-    [DllImport("user32.dll")]
-    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    // 显示窗口
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool ShowWindow(IntPtr hWnd, int nCmdShow);
     
-    /// <summary>
-    /// 获取窗口文本
-    /// </summary>
+    // 获取窗口文本
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    public static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder lpString, int nMaxCount);
+    internal static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder lpString, int nMaxCount);
     
-    /// <summary>
-    /// 获取窗口文本长度
-    /// </summary>
-    [DllImport("user32.dll")]
-    public static extern int GetWindowTextLength(IntPtr hWnd);
+    // 获取窗口文本长度
+    [LibraryImport("user32.dll")]
+    internal static partial int GetWindowTextLengthW(IntPtr hWnd);
     
-    /// <summary>
-    /// 获取窗口样式
-    /// </summary>
-    [DllImport("user32.dll", SetLastError = true)]
-    public static extern uint GetWindowLong(IntPtr hWnd, int nIndex);
+    // 获取窗口样式
+    [LibraryImport("user32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    public static partial IntPtr GetWindowLongPtrW(IntPtr hWnd, int nIndex);
     
-    /// <summary>
-    /// 设置窗口样式
-    /// </summary>
-    [DllImport("user32.dll", SetLastError = true)]
-    public static extern int SetWindowLong(IntPtr hWnd, int nIndex, uint dwNewLong);
+    // 设置窗口样式
+    [LibraryImport("user32.dll", SetLastError = true)]
+    public static partial int SetWindowLong(IntPtr hWnd, int nIndex, uint dwNewLong);
     
-    /// <summary>
-    /// 判断窗口是否可见
-    /// </summary>
-    [DllImport("user32.dll")]
-    public static extern bool IsWindowVisible(IntPtr hWnd);
+    // 判断窗口是否可见
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsWindowVisible(IntPtr hWnd);
     
-    /// <summary>
-    /// 判断窗口是否最小化
-    /// </summary>
-    [DllImport("user32.dll")]
-    public static extern bool IsIconic(IntPtr hWnd);
+    // 判断窗口是否最小化
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsIconic(IntPtr hWnd);
     
-    /// <summary>
-    /// 判断窗口是否最大化
-    /// </summary>
-    [DllImport("user32.dll")]
-    public static extern bool IsZoomed(IntPtr hWnd);
+    // 判断窗口是否最大化
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsZoomed(IntPtr hWnd);
     
-    /// <summary>
-    /// 获取父窗口
-    /// </summary>
-    [DllImport("user32.dll")]
-    public static extern IntPtr GetParent(IntPtr hWnd);
+    // 获取父窗口
+    [LibraryImport("user32.dll")]
+    internal static partial IntPtr GetParent(IntPtr hWnd);
     
-    /// <summary>
-    /// 获取窗口所有者
-    /// </summary>
-    [DllImport("user32.dll")]
-    public static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+    // 获取窗口所有者
+    [LibraryImport("user32.dll")]
+    internal static partial IntPtr GetWindow(IntPtr hWnd, uint uCmd);
     
-    /// <summary>
-    /// 获取前台窗口
-    /// </summary>
-    [DllImport("user32.dll")]
-    public static extern IntPtr GetForegroundWindow();
+    // 获取前台窗口
+    [LibraryImport("user32.dll")]
+    internal static partial IntPtr GetForegroundWindow();
     
-    /// <summary>
-    /// 设置前台窗口
-    /// </summary>
-    [DllImport("user32.dll")]
-    public static extern bool SetForegroundWindow(IntPtr hWnd);
+    // 设置前台窗口
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetForegroundWindow(IntPtr hWnd);
     
-    /// <summary>
-    /// 获取窗口线程ID
-    /// </summary>
-    [DllImport("user32.dll")]
-    public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+    // 获取窗口线程ID
+    [LibraryImport("user32.dll")]
+    public static partial uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
     
-    /// <summary>
-    /// 获取窗口类名
-    /// </summary>
+    // 获取窗口类名
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    public static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
+    internal static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
     
-    /// <summary>
-    /// 发送消息
-    /// </summary>
-    [DllImport("user32.dll")]
-    public static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+    // 发送消息
+    [LibraryImport("user32.dll")]
+    internal static partial IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
     
-    /// <summary>
-    /// 获取系统度量
-    /// </summary>
-    [DllImport("user32.dll")]
-    public static extern int GetSystemMetrics(int nIndex);
+    // 获取系统度量
+    [LibraryImport("user32.dll")]
+    internal static partial int GetSystemMetrics(int nIndex);
     
-    /// <summary>
-    /// 获取窗口所在屏幕的工作区域
-    /// </summary>
-    [DllImport("user32.dll")]
-    public static extern bool SystemParametersInfo(uint uiAction, uint uiParam, ref RECT pvParam, uint fWinIni);
+    // 获取窗口所在屏幕的工作区域
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SystemParametersInfo(uint uiAction, uint uiParam, ref RECT pvParam, uint fWinIni);
     
     public const uint SPI_GETWORKAREA = 0x0030;
 }
 
-/// <summary>
-/// 矩形结构
-/// </summary>
+// 矩形结构
 [StructLayout(LayoutKind.Sequential)]
 public struct RECT
 {

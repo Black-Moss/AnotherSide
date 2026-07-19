@@ -4,15 +4,13 @@ using AnotherSide.Helpers;
 
 namespace AnotherSide.Services;
 
-/// <summary>
-/// 窗口吸附服务 - 核心功能实现
-/// </summary>
-public class WindowSnapService : IDisposable
+// 窗口吸附服务 - 核心功能实现
+public class WindowSnapService
 {
     private readonly WindowTracker _tracker;
     private readonly Dictionary<IntPtr, WindowState> _windowStates = new();
     private readonly Dictionary<IntPtr, RECT> _originalLayouts = new();
-    private System.Windows.Forms.Timer _checkTimer;
+    private readonly System.Windows.Forms.Timer _checkTimer;
     private SnapSettings _settings;
     private bool _isRunning;
     
@@ -93,7 +91,10 @@ public class WindowSnapService : IDisposable
                     restoredCount++;
                 }
             }
-            catch { }
+            catch
+            {
+                // ignored
+            }
         }
         
         foreach (var state in _windowStates.Values)
@@ -128,18 +129,18 @@ public class WindowSnapService : IDisposable
         CleanupWindowStates(windows);
     }
     
-    private void ProcessWindow(WindowInfo window)
+    private void ProcessWindow(WindowInfo info)
     {
-        var windowHandle = window.Handle;
+        var infoHandle = info.Handle;
         
-        if (!_windowStates.TryGetValue(windowHandle, out var state))
+        if (!_windowStates.TryGetValue(infoHandle, out var state))
         {
-            state = new WindowState { Info = window };
-            _windowStates[windowHandle] = state;
+            state = new WindowState { Info = info };
+            _windowStates[infoHandle] = state;
         }
         
         // 更新窗口信息
-        state.Info = window;
+        state.Info = info;
         
         switch (state.SnapState)
         {
@@ -166,23 +167,22 @@ public class WindowSnapService : IDisposable
     // 检测窗口是否正在被拖拽
     private void CheckDragging(WindowState state)
     {
-        // 检测窗口位置是否变化
+        var currentRect = state.Info.Rect;
         if (!IsWindowMoving(state.Info)) return;
+
         state.SnapState = WindowSnapState.Dragging;
-        state.LastPosition = state.Info.Rect;
-        state.LastMoveTime = DateTime.Now;
+        state.LastPosition = currentRect;
+        state.LastMoveTime = DateTime.UtcNow;
     }
     
-    /// <summary>
-    /// 检测窗口是否靠近边缘
-    /// </summary>
+    // 检测窗口是否靠近边缘
     private void CheckNearEdge(WindowState state)
     {
         // 检查是否停止移动
         if (!IsWindowMoving(state.Info))
         {
             // 窗口停止移动，检查是否在边缘
-            var nearEdge = _tracker.GetNearEdge(state.Info.Handle, _settings.SnapDistance);
+            var nearEdge = WindowTracker.GetNearEdge(state.Info.Handle, _settings.SnapDistance);
             
             if (nearEdge.HasValue)
             {
@@ -204,13 +204,11 @@ public class WindowSnapService : IDisposable
         }
     }
     
-    /// <summary>
-    /// 检测是否满足吸附条件
-    /// </summary>
+    // 检测是否满足吸附条件
     private void CheckSnap(WindowState state)
     {
         // 检查是否还在边缘
-        var nearEdge = _tracker.GetNearEdge(state.Info.Handle, _settings.SnapDistance);
+        var nearEdge = WindowTracker.GetNearEdge(state.Info.Handle, _settings.SnapDistance);
         
         if (!nearEdge.HasValue)
         {
@@ -229,9 +227,7 @@ public class WindowSnapService : IDisposable
         }
     }
     
-    /// <summary>
-    /// 吸附窗口
-    /// </summary>
+    // 吸附窗口
     private void SnapWindow(WindowState state)
     {
         var hWnd = state.Info.Handle;
@@ -241,8 +237,8 @@ public class WindowSnapService : IDisposable
         state.OriginalRect = state.Info.Rect;
         
         int x = 0, y = 0;
-        int width = state.Info.Width;
-        int height = state.Info.Height;
+        var width = state.Info.Width;
+        var height = state.Info.Height;
         
         const int revealSize = 5; // 露出的像素大小
         
@@ -291,6 +287,10 @@ public class WindowSnapService : IDisposable
                 x = screenBounds.Right - revealSize;
                 y = screenBounds.Bottom - revealSize;
                 break;
+            case EdgeType.None:
+                break;
+            default:
+                throw new ArgumentOutOfRangeException();
         }
         
         User32.SetWindowPos(hWnd, User32.HWND_TOP, x, y, width, height,
@@ -302,9 +302,7 @@ public class WindowSnapService : IDisposable
         OnStatusChanged?.Invoke($"窗口已吸附到 {state.SnappedEdge} 边缘");
     }
     
-    /// <summary>
-    /// 检测是否需要弹出窗口
-    /// </summary>
+    // 检测是否需要弹出窗口
     private void CheckPopup(WindowState state)
     {
         if (!NativeMethods.GetCursorPos(out var cursorPos))
@@ -312,13 +310,13 @@ public class WindowSnapService : IDisposable
         
         var screenBounds = ScreenHelper.GetScreenBounds(state.Info.Handle);
         
-        bool shouldPopup = state.SnappedEdge switch
+        var shouldPopup = state.SnappedEdge switch
         {
             EdgeType.Left => cursorPos.X <= 10,
             EdgeType.Right => cursorPos.X >= screenBounds.Right - 10,
             EdgeType.Top => cursorPos.Y <= 10,
             EdgeType.Bottom => cursorPos.Y >= screenBounds.Bottom - 10,
-            EdgeType.TopLeft => cursorPos.X <= 10 && cursorPos.Y <= 10,
+            EdgeType.TopLeft => cursorPos is { X: <= 10, Y: <= 10 },
             EdgeType.TopRight => cursorPos.X >= screenBounds.Right - 10 && cursorPos.Y <= 10,
             EdgeType.BottomLeft => cursorPos.X <= 10 && cursorPos.Y >= screenBounds.Bottom - 10,
             EdgeType.BottomRight => cursorPos.X >= screenBounds.Right - 10 && cursorPos.Y >= screenBounds.Bottom - 10,
@@ -331,9 +329,7 @@ public class WindowSnapService : IDisposable
         }
     }
     
-    /// <summary>
-    /// 弹出窗口
-    /// </summary>
+    // 弹出窗口
     private void PopupWindow(WindowState state)
     {
         var hWnd = state.Info.Handle;
@@ -351,16 +347,14 @@ public class WindowSnapService : IDisposable
         OnStatusChanged?.Invoke("窗口已弹出");
     }
     
-    /// <summary>
-    /// 检测窗口是否在移动
-    /// </summary>
+    // 检测窗口是否在移动
     private bool IsWindowMoving(WindowInfo window)
     {
         if (!_windowStates.TryGetValue(window.Handle, out var state))
             return false;
         
         var prevPos = state.LastPosition;
-        bool moving = prevPos.Left != window.Left || prevPos.Top != window.Top;
+        var moving = prevPos.Left != window.Left || prevPos.Top != window.Top;
         
         if (moving)
         {
@@ -379,11 +373,5 @@ public class WindowSnapService : IDisposable
         {
             _windowStates.Remove(handle);
         }
-    }
-    
-    public void Dispose()
-    {
-        Stop();
-        _checkTimer?.Dispose();
     }
 }
