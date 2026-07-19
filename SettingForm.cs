@@ -1,5 +1,6 @@
 namespace AnotherSide;
 
+using Helpers;
 using Models;
 using Services;
 
@@ -17,7 +18,7 @@ public partial class SettingForm : Form
     private ComboBox _languageCombo;
     private FlowLayoutPanel _languagePanel;
     private Label _languageLabel;
-    private EdgeIndicatorForm _indicator;
+    private ScreenArrowRenderer _arrowRenderer;
 
     private SnapSettings _settings = new();
 
@@ -34,7 +35,7 @@ public partial class SettingForm : Form
         _languageCombo = new ComboBox();
         _languagePanel = new FlowLayoutPanel();
         _languageLabel = new Label();
-        _indicator = new EdgeIndicatorForm();
+        _arrowRenderer = new ScreenArrowRenderer();
         InitializeComponent();
         InitializeCustomComponents();
         LoadSettings();
@@ -386,18 +387,18 @@ public partial class SettingForm : Form
     {
         if (snapState == WindowSnapState.NearEdge && edge != EdgeType.None)
         {
-            _indicator.ShowIndicator(info, edge);
+            _arrowRenderer.Show(info, edge);
         }
         else
         {
-            _indicator.Hide();
+            _arrowRenderer.Hide();
         }
     }
     
     private void ExitApplication()
     {
         _snapService.Stop();
-        _indicator.Dispose();
+        _arrowRenderer.Dispose();
         _notifyIcon.Dispose();
         Application.Exit();
     }
@@ -429,7 +430,7 @@ public partial class SettingForm : Form
         if (disposing)
         {
             LocalizationService.Instance.OnLanguageChanged -= OnLanguageChanged;
-            _indicator?.Dispose();
+            _arrowRenderer?.Dispose();
         }
 
         base.Dispose(disposing);

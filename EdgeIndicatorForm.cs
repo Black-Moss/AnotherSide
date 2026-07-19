@@ -1,16 +1,14 @@
 using AnotherSide.Models;
-using AnotherSide.Helpers;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 
 namespace AnotherSide;
 
-// 边缘指示器 - 小窗口定位在窗口边缘，不覆盖整个屏幕
+// 边缘指示器 - 显示3个箭头指向吸附方向，始终在最顶层
 public class EdgeIndicatorForm : Form
 {
     private EdgeType _currentEdge = EdgeType.None;
     private Rectangle _windowRect;
-    private Size _screenSize;
     
     public EdgeIndicatorForm()
     {
@@ -21,9 +19,10 @@ public class EdgeIndicatorForm : Form
         BackColor = Color.Magenta;
         TransparencyKey = Color.Magenta;
         DoubleBuffered = true;
-        Size = new Size(120, 120);
+        Size = new Size(200, 200);
         Visible = false;
         
+        // 确保句柄创建
         var _ = Handle;
     }
     
@@ -33,21 +32,24 @@ public class EdgeIndicatorForm : Form
         {
             var cp = base.CreateParams;
             cp.ExStyle |= 0x20; // WS_EX_TRANSPARENT - 鼠标穿透
+            cp.ExStyle |= 0x80000; // WS_EX_LAYERED
             return cp;
         }
     }
     
-    // 显示指示器
+    // 显示指示器 - 定位在窗口的吸附方向边缘
     public void ShowIndicator(WindowInfo window, EdgeType edge)
     {
         _currentEdge = edge;
         _windowRect = new Rectangle(window.Left, window.Top, window.Width, window.Height);
-        _screenSize = ScreenHelper.GetScreenBounds(window.Handle).Size;
         
-        // 根据边缘方向定位
+        // 定位在窗口靠近屏幕边缘的一侧
         Location = CalculatePosition(edge);
+        Size = new Size(200, 200);
         
-        if (!Visible) Show();
+        if (!Visible)
+            Show();
+        
         Invalidate();
         BringToFront();
     }
@@ -59,53 +61,44 @@ public class EdgeIndicatorForm : Form
         base.Visible = false;
     }
     
-    // 计算指示器位置（放在窗口靠近屏幕边缘的一侧）
+    // 计算指示器位置
     private Point CalculatePosition(EdgeType edge)
     {
-        int cx = 0, cy = 0;
-        int margin = 5;
+        int margin = 10;
         
-        switch (edge)
+        return edge switch
         {
-            case EdgeType.Left:
-                cx = _windowRect.Left - 120 - margin;
-                cy = _windowRect.Top + _windowRect.Height / 2 - 60;
-                break;
-            case EdgeType.Right:
-                cx = _windowRect.Right + margin;
-                cy = _windowRect.Top + _windowRect.Height / 2 - 60;
-                break;
-            case EdgeType.Top:
-                cx = _windowRect.Left + _windowRect.Width / 2 - 60;
-                cy = _windowRect.Top - 120 - margin;
-                break;
-            case EdgeType.Bottom:
-                cx = _windowRect.Left + _windowRect.Width / 2 - 60;
-                cy = _windowRect.Bottom + margin;
-                break;
-            case EdgeType.TopLeft:
-                cx = _windowRect.Left - 120 - margin;
-                cy = _windowRect.Top - 120 - margin;
-                break;
-            case EdgeType.TopRight:
-                cx = _windowRect.Right + margin;
-                cy = _windowRect.Top - 120 - margin;
-                break;
-            case EdgeType.BottomLeft:
-                cx = _windowRect.Left - 120 - margin;
-                cy = _windowRect.Bottom + margin;
-                break;
-            case EdgeType.BottomRight:
-                cx = _windowRect.Right + margin;
-                cy = _windowRect.Bottom + margin;
-                break;
-        }
-        
-        // 确保不超出屏幕（包括任务栏）
-        cx = Math.Max(0, Math.Min(cx, _screenSize.Width - 120));
-        cy = Math.Max(0, Math.Min(cy, _screenSize.Height - 120));
-        
-        return new Point(cx, cy);
+            // 左侧：箭头在窗口左边缘外侧
+            EdgeType.Left => new Point(
+                _windowRect.Left - 200 - margin,
+                _windowRect.Top + _windowRect.Height / 2 - 100),
+            // 右侧：箭头在窗口右边缘外侧
+            EdgeType.Right => new Point(
+                _windowRect.Right + margin,
+                _windowRect.Top + _windowRect.Height / 2 - 100),
+            // 上侧：箭头在窗口上边缘外侧
+            EdgeType.Top => new Point(
+                _windowRect.Left + _windowRect.Width / 2 - 100,
+                _windowRect.Top - 200 - margin),
+            // 下侧：箭头在窗口下边缘外侧
+            EdgeType.Bottom => new Point(
+                _windowRect.Left + _windowRect.Width / 2 - 100,
+                _windowRect.Bottom + margin),
+            // 角落
+            EdgeType.TopLeft => new Point(
+                _windowRect.Left - 200 - margin,
+                _windowRect.Top - 200 - margin),
+            EdgeType.TopRight => new Point(
+                _windowRect.Right + margin,
+                _windowRect.Top - 200 - margin),
+            EdgeType.BottomLeft => new Point(
+                _windowRect.Left - 200 - margin,
+                _windowRect.Bottom + margin),
+            EdgeType.BottomRight => new Point(
+                _windowRect.Right + margin,
+                _windowRect.Bottom + margin),
+            _ => new Point(0, 0)
+        };
     }
     
     protected override void OnPaint(PaintEventArgs e)
@@ -119,19 +112,20 @@ public class EdgeIndicatorForm : Form
         
         g.SmoothingMode = SmoothingMode.AntiAlias;
         
+        // 绘制3个箭头
         float dirX = GetDirectionX(_currentEdge);
         float dirY = GetDirectionY(_currentEdge);
-        var positions = GetArrowPositions();
         
+        var positions = GetArrowPositions();
         foreach (var pos in positions)
             DrawArrow(g, pos.X, pos.Y, dirX, dirY);
     }
     
-    // 三个箭头位置：窗口边缘的上中下（或左中右）
+    // 3个箭头的位置（垂直或水平排列）
     private PointF[] GetArrowPositions()
     {
-        float center = 60f;
-        float spread = 30f;
+        float center = 100f; // 200x200 的中心
+        float spread = 40f;
         
         return _currentEdge switch
         {
@@ -154,21 +148,24 @@ public class EdgeIndicatorForm : Form
         };
     }
     
+    // 绘制箭头（线段 + 三角形头部）
     private void DrawArrow(Graphics g, float cx, float cy, float dirX, float dirY)
     {
-        float arrowLength = 20f;
-        float headSize = 10f;
+        float arrowLength = 60f;
+        float headSize = 20f;
         
-        using var brush = new SolidBrush(Color.FromArgb(220, 255, 60, 60));
-        using var pen = new Pen(Color.FromArgb(220, 255, 60, 60), 2.5f);
+        using var brush = new SolidBrush(Color.FromArgb(220, 255, 50, 50));
+        using var pen = new Pen(Color.FromArgb(220, 255, 50, 50), 3f);
         
-        float tailX = cx - dirX * arrowLength * 0.4f;
-        float tailY = cy - dirY * arrowLength * 0.4f;
-        float tipX = cx + dirX * arrowLength * 0.4f;
-        float tipY = cy + dirY * arrowLength * 0.4f;
+        // 箭头线段
+        float tailX = cx - dirX * arrowLength * 0.3f;
+        float tailY = cy - dirY * arrowLength * 0.3f;
+        float tipX = cx + dirX * arrowLength * 0.5f;
+        float tipY = cy + dirY * arrowLength * 0.5f;
         
         g.DrawLine(pen, tailX, tailY, tipX, tipY);
         
+        // 箭头头部三角形
         float angle = MathF.Atan2(dirY, dirX);
         float perpX = -MathF.Sin(angle) * headSize * 0.5f;
         float perpY = MathF.Cos(angle) * headSize * 0.5f;

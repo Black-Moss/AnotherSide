@@ -1,5 +1,6 @@
 namespace AnotherSide;
 
+using Helpers;
 using Services;
 
 internal static class Program
@@ -11,6 +12,11 @@ internal static class Program
     private static void Main()
     {
         ApplicationConfiguration.Initialize();
+        
+        // 加载箭头图片
+        var arrowPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "arrow.png");
+        if (File.Exists(arrowPath))
+            ScreenArrowRenderer.LoadArrowImage(arrowPath);
         
         // 加载设置
         var settings = SettingsService.Load();

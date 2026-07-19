@@ -245,11 +245,14 @@ public class WindowSnapService
         var screenBounds = ScreenHelper.GetScreenBounds(state.Info.Handle);
         var threshold = _settings.PopupThreshold;
         
-        // 缓存窗口的位置信息（OriginalRect 记录了吸附前的窗口位置）
-        var windowTop = state.OriginalRect.Top;
-        var windowBottom = state.OriginalRect.Top + state.OriginalRect.Height;
-        var windowLeft = state.OriginalRect.Left;
-        var windowRight = state.OriginalRect.Left + state.OriginalRect.Width;
+        // 使用弹出位置计算窗口范围（不是原始位置）
+        var width = state.OriginalRect.Width;
+        var height = state.OriginalRect.Height;
+        var (popupX, popupY) = GetPopupPosition(state.SnappedEdge, screenBounds, width, height);
+        var windowTop = popupY;
+        var windowBottom = popupY + height;
+        var windowLeft = popupX;
+        var windowRight = popupX + width;
         
         // 检查鼠标是否在窗口的范围内
         bool cursorInWindowRange = state.SnappedEdge switch
@@ -295,6 +298,27 @@ public class WindowSnapService
         if (!User32.GetWindowRect(hWnd, out var rect))
             return;
         
+        // 检查窗口是否仍在屏幕边缘位置（防止用户移动窗口后仍被缩回）
+        var screenBounds = ScreenHelper.GetScreenBounds(hWnd);
+        bool stillNearEdge = state.SnappedEdge switch
+        {
+            EdgeType.Left => rect.Left <= screenBounds.Left + 10,
+            EdgeType.Right => rect.Right >= screenBounds.Right - 10,
+            EdgeType.Top => rect.Top <= screenBounds.Top + 10,
+            EdgeType.Bottom => rect.Bottom >= screenBounds.Bottom - 10,
+            _ => false
+        };
+        
+        if (!stillNearEdge)
+        {
+            // 窗口已被用户移动，重置状态
+            state.SnapState = WindowSnapState.Normal;
+            state.IsHidden = false;
+            state.SnappedEdge = EdgeType.None;
+            return;
+        }
+        
+        // 鼠标不在窗口内 → 缩回
         bool cursorInWindow = cursorPos.X >= rect.Left && cursorPos.X <= rect.Right &&
                               cursorPos.Y >= rect.Top && cursorPos.Y <= rect.Bottom;
         
@@ -302,20 +326,19 @@ public class WindowSnapService
             SnapBackWindow(state);
     }
     
-    // 吸附窗口
+    // 吸附窗口（方案F：移到屏幕外，不用 HWND_BOTTOM）
     private void SnapWindow(WindowState state)
     {
         var hWnd = state.Info.Handle;
-        var screenBounds = ScreenHelper.GetScreenBounds(hWnd);
         
         // 保存当前位置到原始布局（用于恢复）
         _originalLayouts[hWnd] = state.Info.Rect;
         
-        var (x, y) = GetEdgePosition(state, screenBounds);
         var width = state.Info.Width;
         var height = state.Info.Height;
         
-        User32.SetWindowPos(hWnd, User32.HWND_BOTTOM, x, y, width, height, User32.SWP_NOACTIVATE);
+        // 移到屏幕外（不改变 z-order，不影响"显示桌面"）
+        User32.MoveWindow(hWnd, -10000, state.Info.Top, width, height, true);
         
         state.SnapState = WindowSnapState.Snapped;
         state.IsHidden = true;
@@ -323,17 +346,24 @@ public class WindowSnapService
         OnStatusChanged?.Invoke($"窗口已吸附到 {state.SnappedEdge} 边缘");
     }
     
-    // 弹出窗口
+    // 弹出窗口（方案F：从屏幕外移回来）
     private void PopupWindow(WindowState state)
     {
         var hWnd = state.Info.Handle;
+        
+        // 先恢复窗口（处理"显示桌面"导致的最小化）
+        if (User32.IsIconic(hWnd))
+            User32.ShowWindow(hWnd, User32.SW_RESTORE);
+        
         var screenBounds = ScreenHelper.GetScreenBounds(hWnd);
         
-        var (x, y) = GetScreenEdgePosition(state, screenBounds);
         var width = state.OriginalRect.Width;
         var height = state.OriginalRect.Height;
         
-        // 先用 TOPMOST 置顶（覆盖全屏窗口），然后改为普通置顶
+        // 计算弹出位置
+        var (x, y) = GetPopupPosition(state.SnappedEdge, screenBounds, width, height);
+        
+        // 先用 TOPMOST 置顶（覆盖全屏窗口），再改为普通
         User32.SetWindowPos(hWnd, User32.HWND_TOPMOST, x, y, width, height,
             User32.SWP_NOACTIVATE | User32.SWP_SHOWWINDOW);
         User32.SetWindowPos(hWnd, User32.HWND_NOTOPMOST, x, y, width, height,
@@ -345,17 +375,33 @@ public class WindowSnapService
         OnStatusChanged?.Invoke("窗口已弹出");
     }
     
-    // 缩回窗口
+    // 计算弹出位置（不依赖 OriginalRect）
+    private (int x, int y) GetPopupPosition(EdgeType edge, Rectangle screenBounds, int width, int height)
+    {
+        return edge switch
+        {
+            EdgeType.Left => (screenBounds.Left, screenBounds.Top + (screenBounds.Height - height) / 2),
+            EdgeType.Right => (screenBounds.Right - width, screenBounds.Top + (screenBounds.Height - height) / 2),
+            EdgeType.Top => (screenBounds.Left + (screenBounds.Width - width) / 2, screenBounds.Top),
+            EdgeType.Bottom => (screenBounds.Left + (screenBounds.Width - width) / 2, screenBounds.Bottom - height),
+            EdgeType.TopLeft => (screenBounds.Left, screenBounds.Top),
+            EdgeType.TopRight => (screenBounds.Right - width, screenBounds.Top),
+            EdgeType.BottomLeft => (screenBounds.Left, screenBounds.Bottom - height),
+            EdgeType.BottomRight => (screenBounds.Right - width, screenBounds.Bottom - height),
+            _ => (0, 0)
+        };
+    }
+    
+    // 缩回窗口（方案F：移到屏幕外）
     private void SnapBackWindow(WindowState state)
     {
         var hWnd = state.Info.Handle;
-        var screenBounds = ScreenHelper.GetScreenBounds(hWnd);
         
-        var (x, y) = GetEdgePosition(state, screenBounds);
         var width = state.Info.Width;
         var height = state.Info.Height;
         
-        User32.SetWindowPos(hWnd, User32.HWND_BOTTOM, x, y, width, height, User32.SWP_NOACTIVATE);
+        // 移到屏幕外
+        User32.MoveWindow(hWnd, -10000, state.Info.Top, width, height, true);
         
         state.SnapState = WindowSnapState.Snapped;
         state.IsHidden = true;
