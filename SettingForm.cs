@@ -20,6 +20,10 @@ public partial class SettingForm : Form
     private CheckBox _chkShowArrow;
     private CheckBox _chkRestoreOnExit;
 
+    // 显示参数控件
+    private NumericUpDown _numAnimationDuration;
+    private NumericUpDown _numSnapBackCooldown;
+
     // 边缘设置控件
     private CheckBox _chkLeft, _chkRight, _chkTop, _chkBottom;
     private CheckBox _chkTopLeft, _chkTopRight, _chkBottomLeft, _chkBottomRight;
@@ -29,12 +33,13 @@ public partial class SettingForm : Form
 
     // 标签控件（用于本地化更新）
     private Label _lblSnapDistance, _lblCheckInterval, _lblPopupThreshold;
+    private Label _lblAnimationDuration, _lblSnapBackCooldown;
     private Label _lblLanguage;
     private Button _btnStart, _btnStop, _btnRecord, _btnRestore;
     private Button _btnCancel, _btnOK, _btnApply;
     private ToolStripStatusLabel _statusLabel;
     private TabControl _tabControl;
-    private TabPage _tabGeneral, _tabEdges, _tabAbout;
+    private TabPage _tabGeneral, _tabEdges, _tabDisplay, _tabAbout;
 
     private SnapSettings _settings = new();
 
@@ -57,10 +62,14 @@ public partial class SettingForm : Form
         _chkTopRight = new CheckBox();
         _chkBottomLeft = new CheckBox();
         _chkBottomRight = new CheckBox();
+        _numAnimationDuration = new NumericUpDown();
+        _numSnapBackCooldown = new NumericUpDown();
         _languageCombo = new ComboBox();
         _lblSnapDistance = new Label();
         _lblCheckInterval = new Label();
         _lblPopupThreshold = new Label();
+        _lblAnimationDuration = new Label();
+        _lblSnapBackCooldown = new Label();
         _lblLanguage = new Label();
         _btnStart = new Button();
         _btnStop = new Button();
@@ -73,6 +82,7 @@ public partial class SettingForm : Form
         _tabControl = new TabControl();
         _tabGeneral = new TabPage();
         _tabEdges = new TabPage();
+        _tabDisplay = new TabPage();
         _tabAbout = new TabPage();
         _arrowRenderer = new ScreenArrowRenderer();
         InitializeComponent();
@@ -113,6 +123,11 @@ public partial class SettingForm : Form
         _tabEdges = new TabPage();
         BuildEdgesTab(_tabEdges);
         _tabControl.TabPages.Add(_tabEdges);
+
+        // --- 显示参数标签页 ---
+        _tabDisplay = new TabPage();
+        BuildDisplayTab(_tabDisplay);
+        _tabControl.TabPages.Add(_tabDisplay);
 
         // --- 关于标签页 ---
         _tabAbout = new TabPage();
@@ -230,12 +245,43 @@ public partial class SettingForm : Form
         panel.Controls.Add(_chkRestoreOnExit, 0, 6);
         panel.SetColumnSpan(_chkRestoreOnExit, 2);
 
-        // 分隔线2
-        var sep2 = new Label { AutoSize = false, Height = 1, Dock = DockStyle.Top, BorderStyle = BorderStyle.Fixed3D };
-        panel.Controls.Add(sep2, 0, 7);
-        panel.SetColumnSpan(sep2, 2);
+        tab.Controls.Add(panel);
+    }
 
-        // 语言选择
+    // ====== 显示参数标签页 ======
+    private void BuildDisplayTab(TabPage tab)
+    {
+        var panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Padding = new Padding(10) };
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+
+        // 动画时长
+        _lblAnimationDuration = new Label
+            { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
+        var animPanel = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true };
+        _numAnimationDuration = new NumericUpDown { Minimum = 50, Maximum = 2000, Value = 200, Width = 80 };
+        animPanel.Controls.Add(_numAnimationDuration);
+        animPanel.Controls.Add(new Label { Text = "ms", AutoSize = true, Padding = new Padding(4, 4, 0, 0) });
+
+        // 缩回冷却
+        _lblSnapBackCooldown = new Label
+            { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
+        var cooldownPanel = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true };
+        _numSnapBackCooldown = new NumericUpDown { Minimum = 100, Maximum = 5000, Value = 500, Width = 80 };
+        cooldownPanel.Controls.Add(_numSnapBackCooldown);
+        cooldownPanel.Controls.Add(new Label { Text = "ms", AutoSize = true, Padding = new Padding(4, 4, 0, 0) });
+
+        panel.Controls.Add(_lblAnimationDuration, 0, 0);
+        panel.Controls.Add(animPanel, 1, 0);
+        panel.Controls.Add(_lblSnapBackCooldown, 0, 1);
+        panel.Controls.Add(cooldownPanel, 1, 1);
+
+        // 分隔线
+        var sep = new Label { AutoSize = false, Height = 1, Dock = DockStyle.Top, BorderStyle = BorderStyle.Fixed3D };
+        panel.Controls.Add(sep, 0, 2);
+        panel.SetColumnSpan(sep, 2);
+
+        // 语言选择（从基本设置移入）
         _lblLanguage = new Label
             { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
         var langPanel = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true };
@@ -245,8 +291,8 @@ public partial class SettingForm : Form
         langPanel.Controls.Add(_lblLanguage);
         langPanel.Controls.Add(_languageCombo);
 
-        panel.Controls.Add(_lblLanguage, 0, 8);
-        panel.Controls.Add(langPanel, 1, 8);
+        panel.Controls.Add(_lblLanguage, 0, 3);
+        panel.Controls.Add(langPanel, 1, 3);
 
         tab.Controls.Add(panel);
     }
@@ -379,6 +425,7 @@ public partial class SettingForm : Form
         // 标签页标题
         _tabGeneral.Text = loc.GetString("basic_settings");
         _tabEdges.Text = loc.GetString("enabled_edges");
+        _tabDisplay.Text = loc.GetString("display_params");
         _tabAbout.Text = loc.GetString("about");
 
         // 基本设置标签
@@ -398,6 +445,10 @@ public partial class SettingForm : Form
         _chkTopRight.Text = loc.GetString("edge_top_right");
         _chkBottomLeft.Text = loc.GetString("edge_bottom_left");
         _chkBottomRight.Text = loc.GetString("edge_bottom_right");
+
+        // 显示参数
+        _lblAnimationDuration.Text = loc.GetString("animation_duration");
+        _lblSnapBackCooldown.Text = loc.GetString("snap_back_cooldown");
 
         // 语言
         _lblLanguage.Text = loc.GetString("language") + ':';
@@ -450,6 +501,8 @@ public partial class SettingForm : Form
         _numSnapDistance.Value = _settings.SnapDistance;
         _numCheckInterval.Value = _settings.CheckInterval;
         _numPopupThreshold.Value = _settings.PopupThreshold;
+        _numAnimationDuration.Value = _settings.AnimationDurationMs;
+        _numSnapBackCooldown.Value = _settings.SnapBackCooldownMs;
         _chkAutoStart.Checked = _settings.AutoStart;
         _chkShowArrow.Checked = _settings.ShowArrow;
         _chkRestoreOnExit.Checked = _settings.RestoreOnExit;
@@ -469,6 +522,8 @@ public partial class SettingForm : Form
         _settings.SnapDistance = (int)_numSnapDistance.Value;
         _settings.CheckInterval = (int)_numCheckInterval.Value;
         _settings.PopupThreshold = (int)_numPopupThreshold.Value;
+        _settings.AnimationDurationMs = (int)_numAnimationDuration.Value;
+        _settings.SnapBackCooldownMs = (int)_numSnapBackCooldown.Value;
         _settings.AutoStart = _chkAutoStart.Checked;
         _settings.ShowArrow = _chkShowArrow.Checked;
         _settings.RestoreOnExit = _chkRestoreOnExit.Checked;

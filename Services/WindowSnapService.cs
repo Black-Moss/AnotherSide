@@ -8,8 +8,6 @@ namespace AnotherSide.Services;
 // 窗口吸附服务 - 核心功能实现
 public class WindowSnapService
 {
-    private const int SnapBackCooldownMs = 500;
-    private const int AnimationDurationMs = 200;
     private readonly Timer _checkTimer;
     private readonly Dictionary<IntPtr, RECT> _originalLayouts = new();
     private readonly WindowAnimator _animator = new();
@@ -445,7 +443,7 @@ public class WindowSnapService
         var (startX, startY) = GetAnimationStartPosition(state.SnappedEdge, width, height, x, y);
 
         // 动画弹出（指定起始位置，避免 GetWindowRect 时机问题）
-        _animator.Animate(hWnd, startX, startY, width, height, x, y, width, height, AnimationDurationMs, () =>
+        _animator.Animate(hWnd, startX, startY, width, height, x, y, width, height, _settings.AnimationDurationMs, () =>
         {
             // 动画完成后置顶
             User32.SetWindowPos(hWnd, User32.HWND_TOPMOST, x, y, width, height,
@@ -521,12 +519,12 @@ public class WindowSnapService
         state.IsHidden = true;
 
         // 设置冷却时间，防止快速循环
-        _snapBackCooldowns[hWnd] = DateTime.UtcNow.AddMilliseconds(SnapBackCooldownMs);
+        _snapBackCooldowns[hWnd] = DateTime.UtcNow.AddMilliseconds(_settings.SnapBackCooldownMs);
 
         // 动画缩回：从弹出位置到刚出屏幕（用户可见的动画）
         // 动画完成后，再移到远处隐藏
         _animator.Animate(hWnd, popupX, popupY, width, height,
-            endX, endY, width, height, AnimationDurationMs, () =>
+            endX, endY, width, height, _settings.AnimationDurationMs, () =>
             {
                 // 动画完成后移到屏幕外远处
                 User32.MoveWindow(hWnd, -10000, state.OriginalRect.Top, width, height, true);

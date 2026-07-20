@@ -57,6 +57,11 @@
   "show_settings": "Show Settings",
   "exit": "Exit",
   
+  "display_params": "Display",
+  "animation_duration": "Animation Duration",
+  "animation_duration_desc": "Duration of window popup/snap-back animation",
+  "snap_back_cooldown": "Snap-back Cooldown",
+  "snap_back_cooldown_desc": "Time after snap-back before popup can trigger again",
   "pixels": "pixels",
   "milliseconds": "ms"
 }

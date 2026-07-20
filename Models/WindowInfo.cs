@@ -103,6 +103,12 @@ public class SnapSettings
     // 弹出检测阈值（像素）- 光标距屏幕边缘多远时触发弹出
     public int PopupThreshold { get; set; } = 15;
 
+    // 动画时长（毫秒）
+    public int AnimationDurationMs { get; set; } = 200;
+
+    // 缩回冷却时间（毫秒）
+    public int SnapBackCooldownMs { get; set; } = 500;
+
     // 启用的边缘
     public List<EdgeType> EnabledEdges { get; set; } = [EdgeType.Left, EdgeType.Right, EdgeType.Top, EdgeType.Bottom, EdgeType.TopLeft, EdgeType.TopRight, EdgeType.BottomLeft, EdgeType.BottomRight];
 

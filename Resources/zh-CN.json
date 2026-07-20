@@ -57,6 +57,11 @@
   "show_settings": "显示设置",
   "exit": "退出",
   
+  "display_params": "显示参数",
+  "animation_duration": "动画时长",
+  "animation_duration_desc": "窗口弹出/缩回动画的持续时间",
+  "snap_back_cooldown": "缩回冷却",
+  "snap_back_cooldown_desc": "缩回后多久内不触发弹出",
   "pixels": "像素",
   "milliseconds": "毫秒"
 }
