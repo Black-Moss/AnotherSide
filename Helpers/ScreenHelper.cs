@@ -14,7 +14,7 @@ public static class ScreenHelper
         var monitorInfo = new NativeMethods.MONITORINFO();
         monitorInfo.cbSize = (uint)Marshal.SizeOf(monitorInfo);
 
-        if (!NativeMethods.GetMonitorInfo(monitor, ref monitorInfo)) return Screen.PrimaryScreen;
+        if (!NativeMethods.GetMonitorInfoW(monitor, ref monitorInfo)) return Screen.PrimaryScreen;
         var rect = monitorInfo.rcMonitor;
         return Screen.FromRectangle(new Rectangle(rect.Left, rect.Top, rect.Width, rect.Height));
     }

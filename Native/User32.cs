@@ -156,7 +156,7 @@ public static partial class User32
 
     // 获取异步键状态（用于检测鼠标按键是否按下）
     [LibraryImport("user32.dll")]
-    public static partial short GetAsyncKeyState(int vKey);
+    internal static partial short GetAsyncKeyState(int vKey);
 
     // 附加/分离线程输入（用于强制切换焦点）
     [LibraryImport("user32.dll")]
@@ -166,38 +166,36 @@ public static partial class User32
 
     // 获取当前线程ID
     [LibraryImport("kernel32.dll")]
-    public static partial uint GetCurrentThreadId();
+    internal static partial uint GetCurrentThreadId();
 
     // 模拟键盘输入（用于释放焦点）
     [LibraryImport("user32.dll")]
-    public static partial void keybd_event(byte bVk, byte bScan, uint dwFlags, nuint dwExtraInfo);
+    internal static partial void keybd_event(byte bVk, byte bScan, uint dwFlags, nuint dwExtraInfo);
 
     // 设置焦点
     [LibraryImport("user32.dll")]
-    public static partial IntPtr SetFocus(IntPtr hWnd);
+    internal static partial IntPtr SetFocus(IntPtr hWnd);
 
     // 获取屏幕DC（用于直接绘制）
     [LibraryImport("user32.dll")]
-    public static partial IntPtr GetDC(IntPtr hWnd);
+    internal static partial IntPtr GetDC(IntPtr hWnd);
 
     // 释放DC
     [LibraryImport("user32.dll")]
-    public static partial int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+    internal static partial int ReleaseDC(IntPtr hWnd, IntPtr hDC);
 }
 
-/// <summary>
-///     GDI32 API 封装
-/// </summary>
+// GDI32 API 封装
 public static partial class Gdi32
 {
     [LibraryImport("gdi32.dll")]
-    public static partial IntPtr CreateCompatibleDC(IntPtr hdc);
+    internal static partial IntPtr CreateCompatibleDC(IntPtr hdc);
 
     [LibraryImport("gdi32.dll")]
-    public static partial IntPtr CreateCompatibleBitmap(IntPtr hdc, int nWidth, int nHeight);
+    internal static partial IntPtr CreateCompatibleBitmap(IntPtr hdc, int nWidth, int nHeight);
 
     [LibraryImport("gdi32.dll")]
-    public static partial IntPtr SelectObject(IntPtr hdc, IntPtr hgdiobj);
+    internal static partial IntPtr SelectObject(IntPtr hdc, IntPtr hgdiobj);
 
     [LibraryImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

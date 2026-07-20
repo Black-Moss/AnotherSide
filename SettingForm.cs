@@ -8,7 +8,7 @@ namespace AnotherSide;
 public partial class SettingForm : Form
 {
     private readonly ScreenArrowRenderer _arrowRenderer;
-    private WindowSnapService _snapService;
+    private readonly WindowSnapService _snapService;
     private NotifyIcon _notifyIcon;
     private ContextMenuStrip _contextMenu;
 
@@ -41,6 +41,39 @@ public partial class SettingForm : Form
     public SettingForm(WindowSnapService snapService)
     {
         _snapService = snapService;
+        _notifyIcon = new NotifyIcon();
+        _contextMenu = new ContextMenuStrip();
+        _numSnapDistance = new NumericUpDown();
+        _numCheckInterval = new NumericUpDown();
+        _numPopupThreshold = new NumericUpDown();
+        _chkAutoStart = new CheckBox();
+        _chkShowArrow = new CheckBox();
+        _chkRestoreOnExit = new CheckBox();
+        _chkLeft = new CheckBox();
+        _chkRight = new CheckBox();
+        _chkTop = new CheckBox();
+        _chkBottom = new CheckBox();
+        _chkTopLeft = new CheckBox();
+        _chkTopRight = new CheckBox();
+        _chkBottomLeft = new CheckBox();
+        _chkBottomRight = new CheckBox();
+        _languageCombo = new ComboBox();
+        _lblSnapDistance = new Label();
+        _lblCheckInterval = new Label();
+        _lblPopupThreshold = new Label();
+        _lblLanguage = new Label();
+        _btnStart = new Button();
+        _btnStop = new Button();
+        _btnRecord = new Button();
+        _btnRestore = new Button();
+        _btnCancel = new Button();
+        _btnOK = new Button();
+        _btnApply = new Button();
+        _statusLabel = new ToolStripStatusLabel();
+        _tabControl = new TabControl();
+        _tabGeneral = new TabPage();
+        _tabEdges = new TabPage();
+        _tabAbout = new TabPage();
         _arrowRenderer = new ScreenArrowRenderer();
         InitializeComponent();
         InitializeCustomComponents();
@@ -89,7 +122,8 @@ public partial class SettingForm : Form
         mainPanel.Controls.Add(_tabControl, 0, 0);
 
         // === 按钮 ===
-        var buttonPanel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(2) };
+        var buttonPanel = new FlowLayoutPanel
+            { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(2) };
 
         _btnCancel = new Button { Size = new Size(80, 30), DialogResult = DialogResult.Cancel };
         _btnCancel.Click += (_, _) => Close();
@@ -112,7 +146,8 @@ public partial class SettingForm : Form
         _btnRestore = new Button { Size = new Size(100, 30), Name = "btnRestore" };
         _btnRestore.Click += (_, _) => _snapService.RestoreSnappedWindows();
 
-        buttonPanel.Controls.AddRange(new Control[] { _btnCancel, _btnOK, _btnApply, _btnRestore, _btnRecord, _btnStop, _btnStart });
+        buttonPanel.Controls.AddRange(new Control[]
+            { _btnCancel, _btnOK, _btnApply, _btnRestore, _btnRecord, _btnStop, _btnStart });
         mainPanel.Controls.Add(buttonPanel, 0, 2);
 
         // === 状态栏 ===
@@ -148,21 +183,24 @@ public partial class SettingForm : Form
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
         // 吸附距离
-        _lblSnapDistance = new Label { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
+        _lblSnapDistance = new Label
+            { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
         var snapDistPanel = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true };
         _numSnapDistance = new NumericUpDown { Minimum = 5, Maximum = 100, Value = 20, Width = 80 };
         snapDistPanel.Controls.Add(_numSnapDistance);
         snapDistPanel.Controls.Add(new Label { Text = "px", AutoSize = true, Padding = new Padding(4, 4, 0, 0) });
 
         // 检测间隔
-        _lblCheckInterval = new Label { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
+        _lblCheckInterval = new Label
+            { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
         var checkPanel = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true };
         _numCheckInterval = new NumericUpDown { Minimum = 10, Maximum = 1000, Value = 50, Width = 80 };
         checkPanel.Controls.Add(_numCheckInterval);
         checkPanel.Controls.Add(new Label { Text = "ms", AutoSize = true, Padding = new Padding(4, 4, 0, 0) });
 
         // 弹出阈值
-        _lblPopupThreshold = new Label { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
+        _lblPopupThreshold = new Label
+            { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
         var popupPanel = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true };
         _numPopupThreshold = new NumericUpDown { Minimum = 5, Maximum = 50, Value = 15, Width = 80 };
         popupPanel.Controls.Add(_numPopupThreshold);
@@ -198,7 +236,8 @@ public partial class SettingForm : Form
         panel.SetColumnSpan(sep2, 2);
 
         // 语言选择
-        _lblLanguage = new Label { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
+        _lblLanguage = new Label
+            { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
         var langPanel = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true };
         _languageCombo = new ComboBox { Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
         LoadLanguages();
@@ -223,14 +262,14 @@ public partial class SettingForm : Form
         panel.RowStyles.Add(new RowStyle(SizeType.Percent, 34));
         panel.RowStyles.Add(new RowStyle(SizeType.Percent, 33));
 
-        _chkTopLeft = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None };
-        _chkTop = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None };
-        _chkTopRight = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None };
+        _chkTopLeft = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None, Checked = true };
+        _chkTop = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None, Checked = true };
+        _chkTopRight = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None, Checked = true };
         _chkLeft = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None, Checked = true };
         _chkRight = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None, Checked = true };
-        _chkBottomLeft = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None };
+        _chkBottomLeft = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None, Checked = true };
         _chkBottom = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None, Checked = true };
-        _chkBottomRight = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None };
+        _chkBottomRight = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None, Checked = true };
 
         // 3x3 网格布局（中心留空）
         panel.Controls.Add(_chkTopLeft, 0, 0);
@@ -247,8 +286,10 @@ public partial class SettingForm : Form
     }
 
     // ====== 关于标签页 ======
-    private void BuildAboutTab(TabPage tab)
+    private static void BuildAboutTab(TabPage tab)
     {
+        var loc = LocalizationService.Instance;
+
         var panel = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -259,26 +300,26 @@ public partial class SettingForm : Form
 
         var lblTitle = new Label
         {
-            Text = "全局窗口吸附工具",
+            Text = loc.GetString("app_title"),
             Font = new Font(SystemFonts.DefaultFont.FontFamily, 14, FontStyle.Bold),
             AutoSize = true
         };
 
         var lblVersion = new Label
         {
-            Text = "版本 0.1.0",
+            Text = loc.GetString("version", Program.Version),
             AutoSize = true
         };
 
         var lblAuthor = new Label
         {
-            Text = "作者: Black_Moss",
+            Text = loc.GetString("author", "Black_Moss"),
             AutoSize = true
         };
 
         var lblDesc = new Label
         {
-            Text = "将窗口拖拽到屏幕边缘即可吸附隐藏，\n鼠标靠近边缘自动弹出。",
+            Text = loc.GetString("desc"),
             AutoSize = true,
             MaximumSize = new Size(400, 0)
         };
@@ -303,11 +344,9 @@ public partial class SettingForm : Form
         var current = LocalizationService.Instance.CurrentCulture;
         for (var i = 0; i < _languageCombo.Items.Count; i++)
         {
-            if (_languageCombo.Items[i]?.ToString() == GetDisplayName(current))
-            {
-                _languageCombo.SelectedIndex = i;
-                break;
-            }
+            if (_languageCombo.Items[i]?.ToString() != GetDisplayName(current)) continue;
+            _languageCombo.SelectedIndex = i;
+            break;
         }
     }
 
@@ -335,54 +374,51 @@ public partial class SettingForm : Form
     {
         var loc = LocalizationService.Instance;
 
-        Text = $"{loc.GetString("AppTitle")} - {loc.GetString("Settings")}";
+        Text = $"{loc.GetString("app_title")} - {loc.GetString("settings")}";
 
         // 标签页标题
-        _tabGeneral.Text = loc.GetString("BasicSettings");
-        _tabEdges.Text = loc.GetString("EnabledEdges");
-        _tabAbout.Text = "关于";
+        _tabGeneral.Text = loc.GetString("basic_settings");
+        _tabEdges.Text = loc.GetString("enabled_edges");
+        _tabAbout.Text = loc.GetString("about");
 
         // 基本设置标签
-        _lblSnapDistance.Text = loc.GetString("SnapDistance");
-        _lblCheckInterval.Text = loc.GetString("CheckInterval");
-        _lblPopupThreshold.Text = loc.GetString("PopupThreshold");
-        _chkAutoStart.Text = loc.GetString("AutoStart");
-        _chkShowArrow.Text = loc.GetString("ShowArrow");
-        _chkRestoreOnExit.Text = loc.GetString("RestoreOnExit");
+        _lblSnapDistance.Text = loc.GetString("snap_distance");
+        _lblCheckInterval.Text = loc.GetString("check_interval");
+        _lblPopupThreshold.Text = loc.GetString("popup_threshold");
+        _chkAutoStart.Text = loc.GetString("auto_start");
+        _chkShowArrow.Text = loc.GetString("show_arrow");
+        _chkRestoreOnExit.Text = loc.GetString("restore_on_exit");
 
         // 边缘标签
-        _chkLeft.Text = loc.GetString("EdgeLeft");
-        _chkRight.Text = loc.GetString("EdgeRight");
-        _chkTop.Text = loc.GetString("EdgeTop");
-        _chkBottom.Text = loc.GetString("EdgeBottom");
-        _chkTopLeft.Text = loc.GetString("EdgeTopLeft");
-        _chkTopRight.Text = loc.GetString("EdgeTopRight");
-        _chkBottomLeft.Text = loc.GetString("EdgeBottomLeft");
-        _chkBottomRight.Text = loc.GetString("EdgeBottomRight");
+        _chkLeft.Text = loc.GetString("edge_left");
+        _chkRight.Text = loc.GetString("edge_right");
+        _chkTop.Text = loc.GetString("edge_top");
+        _chkBottom.Text = loc.GetString("edge_bottom");
+        _chkTopLeft.Text = loc.GetString("edge_top_left");
+        _chkTopRight.Text = loc.GetString("edge_top_right");
+        _chkBottomLeft.Text = loc.GetString("edge_bottom_left");
+        _chkBottomRight.Text = loc.GetString("edge_bottom_right");
 
         // 语言
-        _lblLanguage.Text = loc.GetString("Language") + ":";
+        _lblLanguage.Text = loc.GetString("language") + ':';
 
         // 按钮
-        _btnStart.Text = loc.GetString("StartMonitoring");
-        _btnStop.Text = loc.GetString("StopMonitoring");
-        _btnRecord.Text = loc.GetString("RecordLayout");
-        _btnRestore.Text = loc.GetString("RestoreLayout");
-        _btnCancel.Text = loc.GetString("Cancel");
-        _btnOK.Text = loc.GetString("OK");
-        _btnApply.Text = loc.GetString("Apply");
+        _btnStart.Text = loc.GetString("start_monitoring");
+        _btnStop.Text = loc.GetString("stop_monitoring");
+        _btnRecord.Text = loc.GetString("record_layout");
+        _btnRestore.Text = loc.GetString("restore_layout");
+        _btnCancel.Text = loc.GetString("cancel");
+        _btnOK.Text = loc.GetString("ok");
+        _btnApply.Text = loc.GetString("apply");
 
         // 托盘菜单
-        if (_contextMenu != null)
-        {
-            _contextMenu.Items[0].Text = loc.GetString("ShowSettings");
-            _contextMenu.Items[1].Text = loc.GetString("StartMonitoring");
-            _contextMenu.Items[2].Text = loc.GetString("StopMonitoring");
-            _contextMenu.Items[4].Text = loc.GetString("Exit");
-        }
+        _contextMenu.Items[0].Text = loc.GetString("show_settings");
+        _contextMenu.Items[1].Text = loc.GetString("start_monitoring");
+        _contextMenu.Items[2].Text = loc.GetString("stop_monitoring");
+        _contextMenu.Items[4].Text = loc.GetString("exit");
 
-        _notifyIcon.Text = loc.GetString("AppTitle");
-        _statusLabel.Text = loc.GetString("Ready");
+        _notifyIcon.Text = loc.GetString("app_title");
+        _statusLabel.Text = loc.GetString("ready");
     }
 
     private void InitializeNotifyIcon()
@@ -390,16 +426,16 @@ public partial class SettingForm : Form
         var loc = LocalizationService.Instance;
 
         _contextMenu = new ContextMenuStrip();
-        _contextMenu.Items.Add(loc.GetString("ShowSettings"), null, (_, _) => ShowFromTray());
-        _contextMenu.Items.Add(loc.GetString("StartMonitoring"), null, (_, _) => StartMonitoring());
-        _contextMenu.Items.Add(loc.GetString("StopMonitoring"), null, (_, _) => StopMonitoring());
+        _contextMenu.Items.Add(loc.GetString("show_settings"), null, (_, _) => ShowFromTray());
+        _contextMenu.Items.Add(loc.GetString("start_monitoring"), null, (_, _) => StartMonitoring());
+        _contextMenu.Items.Add(loc.GetString("stop_monitoring"), null, (_, _) => StopMonitoring());
         _contextMenu.Items.Add(new ToolStripSeparator());
-        _contextMenu.Items.Add(loc.GetString("Exit"), null, (_, _) => ExitApplication());
+        _contextMenu.Items.Add(loc.GetString("exit"), null, (_, _) => ExitApplication());
 
         _notifyIcon = new NotifyIcon
         {
             Icon = SystemIcons.Application,
-            Text = loc.GetString("AppTitle"),
+            Text = loc.GetString("app_title"),
             Visible = true,
             ContextMenuStrip = _contextMenu
         };
@@ -451,13 +487,21 @@ public partial class SettingForm : Form
         SettingsService.Save(_settings);
     }
 
-    private void BtnOK_Click(object? sender, EventArgs e) { SaveSettings(); Close(); }
-    private void BtnApply_Click(object? sender, EventArgs e) { SaveSettings(); }
+    private void BtnOK_Click(object? sender, EventArgs e)
+    {
+        SaveSettings();
+        Close();
+    }
+
+    private void BtnApply_Click(object? sender, EventArgs e)
+    {
+        SaveSettings();
+    }
 
     private void StartMonitoring()
     {
         _snapService.Start();
-        _statusLabel.Text = LocalizationService.Instance.GetString("MonitoringStarted");
+        _statusLabel.Text = LocalizationService.Instance.GetString("monitoring_started");
         _btnStart.Enabled = false;
         _btnStop.Enabled = true;
     }
@@ -465,14 +509,14 @@ public partial class SettingForm : Form
     private void StopMonitoring()
     {
         _snapService.Stop();
-        _statusLabel.Text = LocalizationService.Instance.GetString("MonitoringStopped");
+        _statusLabel.Text = LocalizationService.Instance.GetString("monitoring_stopped");
         _btnStart.Enabled = true;
         _btnStop.Enabled = false;
     }
 
     private void HandleEdgeStateChanged(WindowInfo info, EdgeType edge, WindowSnapState snapState)
     {
-        if (snapState == WindowSnapState.NearEdge && edge != EdgeType.None)
+        if (snapState == WindowSnapState.NearEdge && edge != EdgeType.None && _settings.ShowArrow)
             _arrowRenderer.Show(info, edge);
         else
             _arrowRenderer.Hide();
@@ -508,6 +552,7 @@ public partial class SettingForm : Form
             WindowState = FormWindowState.Minimized;
             Hide();
         }
+
         base.OnFormClosing(e);
     }
 
@@ -516,8 +561,9 @@ public partial class SettingForm : Form
         if (disposing)
         {
             LocalizationService.Instance.OnLanguageChanged -= OnLanguageChanged;
-            _arrowRenderer?.Dispose();
+            _arrowRenderer.Dispose();
         }
+
         base.Dispose(disposing);
     }
 }

@@ -1,90 +1,107 @@
-# 本地化系统 + 设置界面规划
+# 吸附逻辑问题分析
 
-## 🔍 当前状态分析
+## 🔍 问题根因
 
-### 已有功能
-- `LocalizationService` - JSON 加载、`GetString()`、`SetLanguage()`、`OnLanguageChanged` 事件
-- `Resources/zh-CN.json` 和 `Resources/en-US.json` - 基础翻译（43个键）
-- `SettingForm` - 语言下拉框、`UpdateUILanguage()` 方法
-- `LanguageInfo` 模型 - 语言信息
+### 问题 1：吸附不触发
 
-### 问题
-1. `PropertyGrid` 不支持本地化（属性名和描述显示为英文）
-2. `SnapSettings` 的属性没有 `[DisplayName]`/`[Description]` 特性
-3. 新功能（箭头、角落、退出恢复等）缺少翻译键
-4. `UpdateUILanguage` 逻辑复杂，多个循环遍历按钮
-
----
-
-## 🎯 本地化系统改进
-
-### 1. SnapSettings 添加本地化特性
+**根因**：`UpdateTrackedWindow` 中的 `hasMoved` 检查逻辑有问题
 
 ```csharp
-[DisplayName("SnapDistance")]  // 使用本地化键
-[Description("SnapDistanceDesc")]
-public int SnapDistance { get; set; } = 20;
+if (User32.GetWindowRect(_trackedWindow, out var currentRect))
+{
+    var hasMoved = currentRect.Left != _trackedWindowStartRect.Left ||
+                   currentRect.Top != _trackedWindowStartRect.Top;
+    if (hasMoved) _isDragging = true;
+}
+
+if (!_isDragging)
+    return;  // ← 如果窗口没有移动，直接返回，不检测边缘
 ```
 
-但 `PropertyGrid` 的 `[DisplayName]` 不支持动态切换。需要用自定义 `TypeConverter` 或改用普通控件。
+**问题场景**：
+- 用户按住窗口标题栏开始拖拽
+- 窗口还没有移动（鼠标还在原位）
+- `_isDragging = false` → 直接返回，不检测边缘
+- 即使窗口后来移动了，也需要等下一次检测周期
 
-### 2. 改用普通控件替代 PropertyGrid
+**正确逻辑**：
+- 鼠标按下 + 窗口有移动 → 设置 `_isDragging = true`
+- 一旦 `_isDragging = true`，后续即使窗口停止移动，也应该继续检测边缘
+- 只有鼠标松开时才重置 `_isDragging`
 
-**方案 A**：保持 PropertyGrid，用自定义 `TypeDescriptor` 实现本地化
-- 复杂度高，不推荐
+### 问题 2：箭头不显示
 
-**方案 B**：用普通控件（Label + NumericUpDown + CheckBox）
-- 简单直接，完全可控
-- 每个控件用 `loc.GetString("key")` 设置文本
-- 语言切换时更新所有控件文本
+**根因**：`HandleEdgeStateChanged` 检查 `_settings.ShowArrow`，但 `_settings` 可能是从旧的设置文件加载的，`ShowArrow` 为 `false`
 
-**推荐方案 B**
-
-### 3. JSON 语言文件扩展
-
-需要新增的键：
-- Arrow 相关：`ShowArrow`、`ArrowSize`
-- 角落相关：`EnableCorners`
-- 退出恢复：`RestoreOnExit`
-- 弹出阈值：`PopupThreshold`
-- 单位：`Pixels`、`Milliseconds`（已有）
+**解决方案**：
+1. 删除旧设置文件（已做）
+2. 确保 `SnapSettings.ShowArrow` 默认值为 `true`（已做）
+3. 在 `HandleEdgeStateChanged` 中添加日志，确认事件是否触发
 
 ---
 
-## 📋 设置界面重构计划
+## 🎯 修复方案
 
-### 布局设计
+### 方案：修改 `UpdateTrackedWindow` 逻辑
 
+```csharp
+private void UpdateTrackedWindow()
+{
+    if (!_isMouseDown || _trackedWindow == IntPtr.Zero)
+        return;
+
+    // 检查窗口是否移动了（用于判断是否在拖拽）
+    if (User32.GetWindowRect(_trackedWindow, out var currentRect))
+    {
+        var hasMoved = currentRect.Left != _trackedWindowStartRect.Left ||
+                       currentRect.Top != _trackedWindowStartRect.Top;
+        if (hasMoved) _isDragging = true;
+    }
+
+    // 即使窗口没有移动，只要鼠标按下且窗口在边缘附近，也应该检测
+    // 这样可以处理：用户按住窗口不动，但窗口已经在边缘的情况
+    if (!_isDragging)
+    {
+        // 检查窗口是否已经在边缘附近
+        var nearEdge = WindowTracker.GetNearEdge(_trackedWindow, _settings.SnapDistance);
+        if (nearEdge.HasValue && _settings.EnabledEdges.Contains(nearEdge.Value))
+        {
+            // 窗口在边缘附近，但用户没有移动窗口
+            // 这种情况不应该触发吸附，但应该显示指示器
+            // （指示器显示逻辑在 SettingForm.HandleEdgeStateChanged 中）
+        }
+        return;
+    }
+
+    // 后续逻辑...
+}
 ```
-┌─────────────────────────────────────────┐
-│ 全局窗口吸附工具 - 设置                  │
-├─────────────────────────────────────────┤
-│ 基本设置                                │
-│   吸附距离: [20    ] px                  │
-│   检测间隔: [50    ] ms                  │
-│   弹出阈值: [15    ] px                  │
-│                                         │
-│ 功能开关                                │
-│   ☑ 开机自启动                          │
-│   ☑ 显示箭头指示器                      │
-│   ☑ 退出时恢复窗口                      │
-│                                         │
-│ 启用边缘                                │
-│   ☑ 左  ☑ 右  ☑ 上  ☑ 下              │
-│   ☐ 左上 ☐ 右上 ☐ 左下 ☐ 右下          │
-│                                         │
-│ 语言: [简体中文 ▼]                       │
-├─────────────────────────────────────────┤
-│ [启动监控] [停止监控] [记录布局] [恢复布局] │
-│ [取消] [确定] [应用]                     │
-├─────────────────────────────────────────┤
-│ 状态栏                                   │
-└─────────────────────────────────────────┘
+
+**关键改变**：
+- `_isDragging` 只在鼠标按下 + 窗口有移动时设置为 `true`
+- 一旦 `_isDragging = true`，后续检测边缘
+- 鼠标松开时重置 `_isDragging`
+
+这个逻辑是正确的，问题可能在其他地方。
+
+---
+
+## 🔍 进一步排查
+
+需要检查：
+1. `_isMouseDown` 是否正确设置（鼠标按键检测）
+2. `_trackedWindow` 是否正确获取（前台窗口检测）
+3. `GetNearEdge` 是否正确检测边缘
+4. `OnEdgeStateChanged` 事件是否正确触发
+
+建议添加调试日志到关键位置：
+```csharp
+// 在 UpdateMouseState 中
+OnStatusChanged?.Invoke($"鼠标状态: {_isMouseDown}, 跟踪窗口: {_trackedWindow}");
+
+// 在 UpdateTrackedWindow 中
+OnStatusChanged?.Invoke($"拖拽状态: {_isDragging}, 窗口移动: {hasMoved}");
+
+// 在 HandleEdgeStateChanged 中
+OnStatusChanged?.Invoke($"边缘状态变化: {edge}, {snapState}");
 ```
-
-### 实施步骤
-
-1. **扩展 JSON 语言文件** - 添加新功能的翻译键
-2. **创建设置面板控件** - 替换 PropertyGrid 为普通控件
-3. **实现本地化绑定** - 语言切换时更新所有控件
-4. **保存/加载设置** - 使用 SettingsService

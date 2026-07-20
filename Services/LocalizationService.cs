@@ -4,9 +4,7 @@ using AnotherSide.Models;
 
 namespace AnotherSide.Services;
 
-/// <summary>
-///     本地化服务 - JSON实现
-/// </summary>
+// 本地化服务 - JSON实现
 public class LocalizationService
 {
     private static LocalizationService? _instance;
@@ -22,16 +20,12 @@ public class LocalizationService
 
     public static LocalizationService Instance => _instance ??= new LocalizationService();
 
-    /// <summary>
-    ///     当前语言
-    /// </summary>
+    // 当前语言
     public string CurrentCulture { get; private set; } = "zh-CN";
 
     public event Action? OnLanguageChanged;
 
-    /// <summary>
-    ///     设置语言
-    /// </summary>
+    // 设置语言
     public void SetLanguage(string cultureName)
     {
         if (CurrentCulture == cultureName) return;
@@ -41,20 +35,16 @@ public class LocalizationService
         OnLanguageChanged?.Invoke();
     }
 
-    /// <summary>
-    ///     加载语言文件
-    /// </summary>
+    // 加载语言文件
     private void LoadLanguage(string cultureName)
     {
         try
         {
             var path = Path.Combine(_resourcesPath, $"{cultureName}.json");
-            if (File.Exists(path))
-            {
-                var json = File.ReadAllText(path);
-                var loaded = JsonSerializer.Deserialize<Dictionary<string, string>>(json);
-                if (loaded != null) _strings = loaded;
-            }
+            if (!File.Exists(path)) return;
+            var json = File.ReadAllText(path);
+            var loaded = JsonSerializer.Deserialize<Dictionary<string, string>>(json);
+            if (loaded != null) _strings = loaded;
         }
         catch (Exception ex)
         {
@@ -63,21 +53,11 @@ public class LocalizationService
         }
     }
 
-    /// <summary>
-    ///     获取本地化字符串
-    /// </summary>
-    public string GetString(string key)
+    // 获取本地化字符串
+    public string GetString(string key, params object[]? args)
     {
-        if (_strings.TryGetValue(key, out var value)) return value;
-        return key;
-    }
-
-    /// <summary>
-    ///     获取本地化字符串（带格式化参数）
-    /// </summary>
-    public string GetString(string key, params object[] args)
-    {
-        var format = GetString(key);
+        var format = _strings.GetValueOrDefault(key, key);
+        if (args == null) return format;
         try
         {
             return string.Format(format, args);
@@ -88,9 +68,7 @@ public class LocalizationService
         }
     }
 
-    /// <summary>
-    ///     获取支持的语言列表
-    /// </summary>
+    // 获取支持的语言列表
     public List<LanguageInfo> GetSupportedCultures()
     {
         var cultures = new List<LanguageInfo>();
@@ -109,36 +87,16 @@ public class LocalizationService
                     }
                     catch
                     {
+                        // ignored
                     }
                 }
             }
         }
         catch
         {
+            // ignored
         }
 
         return cultures;
-    }
-}
-
-/// <summary>
-///     本地化扩展方法
-/// </summary>
-public static class LocalizationExtensions
-{
-    /// <summary>
-    ///     获取本地化字符串
-    /// </summary>
-    public static string _(this string key)
-    {
-        return LocalizationService.Instance.GetString(key);
-    }
-
-    /// <summary>
-    ///     获取本地化字符串（带格式化参数）
-    /// </summary>
-    public static string _(this string key, params object[] args)
-    {
-        return LocalizationService.Instance.GetString(key, args);
     }
 }

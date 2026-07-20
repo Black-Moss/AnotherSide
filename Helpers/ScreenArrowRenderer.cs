@@ -5,9 +5,7 @@ using AnotherSide.Models;
 
 namespace AnotherSide.Helpers;
 
-/// <summary>
-///     箭头指示器 - 使用 UpdateLayeredWindow 实现像素级透明
-/// </summary>
+// 箭头指示器 - 使用 UpdateLayeredWindow 实现像素级透明
 public class ScreenArrowRenderer : IDisposable
 {
     private static Bitmap? _originalArrow;
@@ -16,18 +14,11 @@ public class ScreenArrowRenderer : IDisposable
     private EdgeType _lastEdge;
     private IntPtr _lastWindow;
 
-    public void Dispose()
-    {
-        Hide();
-    }
-
     public static void LoadArrowImage(string path)
     {
-        if (File.Exists(path))
-        {
-            _originalArrow?.Dispose();
-            _originalArrow = new Bitmap(path);
-        }
+        if (!File.Exists(path)) return;
+        _originalArrow?.Dispose();
+        _originalArrow = new Bitmap(path);
     }
 
     public void Show(WindowInfo window, EdgeType edge)
@@ -74,58 +65,27 @@ public class ScreenArrowRenderer : IDisposable
         _lastWindow = IntPtr.Zero;
     }
 
-    private (Point pos, int angle) CalculateArrowTransform(Rectangle windowRect, Rectangle screenBounds, EdgeType edge)
+    private static (Point pos, int angle) CalculateArrowTransform(Rectangle windowRect, Rectangle screenBounds, EdgeType edge)
     {
         var arrowSize = _originalArrow?.Width ?? 64;
         var halfSize = arrowSize / 2;
-        var margin = 10;
+        const int margin = 10;
 
         // 窗口边缘中心点
-        int cx, cy;
 
-        switch (edge)
+        var cx = edge switch
         {
-            case EdgeType.Left:
-            case EdgeType.TopLeft:
-            case EdgeType.BottomLeft:
-                cx = windowRect.Left - margin;
-                break;
-            case EdgeType.Right:
-            case EdgeType.TopRight:
-            case EdgeType.BottomRight:
-                cx = windowRect.Right + margin;
-                break;
-            case EdgeType.Top:
-                cx = windowRect.Left + windowRect.Width / 2;
-                break;
-            case EdgeType.Bottom:
-                cx = windowRect.Left + windowRect.Width / 2;
-                break;
-            default:
-                cx = windowRect.Left + windowRect.Width / 2;
-                break;
-        }
+            EdgeType.Left or EdgeType.TopLeft or EdgeType.BottomLeft => windowRect.Left - margin,
+            EdgeType.Right or EdgeType.TopRight or EdgeType.BottomRight => windowRect.Right + margin,
+            _ => windowRect.Left + windowRect.Width / 2
+        };
 
-        switch (edge)
+        var cy = edge switch
         {
-            case EdgeType.Top:
-            case EdgeType.TopLeft:
-            case EdgeType.TopRight:
-                cy = windowRect.Top - margin;
-                break;
-            case EdgeType.Bottom:
-            case EdgeType.BottomLeft:
-            case EdgeType.BottomRight:
-                cy = windowRect.Bottom + margin;
-                break;
-            case EdgeType.Left:
-            case EdgeType.Right:
-                cy = windowRect.Top + windowRect.Height / 2;
-                break;
-            default:
-                cy = windowRect.Top + windowRect.Height / 2;
-                break;
-        }
+            EdgeType.Top or EdgeType.TopLeft or EdgeType.TopRight => windowRect.Top - margin,
+            EdgeType.Bottom or EdgeType.BottomLeft or EdgeType.BottomRight => windowRect.Bottom + margin,
+            _ => windowRect.Top + windowRect.Height / 2
+        };
 
         // 确保箭头完全在屏幕内
         var x = Math.Max(screenBounds.Left + margin, Math.Min(cx - halfSize, screenBounds.Right - arrowSize - margin));
@@ -146,12 +106,15 @@ public class ScreenArrowRenderer : IDisposable
 
         return (new Point(x, y), angle);
     }
+
+    public void Dispose()
+    {
+        GC.SuppressFinalize(this);
+    }
 }
 
-/// <summary>
-///     箭头窗口 - 使用 UpdateLayeredWindow 实现像素级透明
-/// </summary>
-public class ArrowForm : Form
+// 箭头窗口 - 使用 UpdateLayeredWindow 实现像素级透明
+public partial class ArrowForm : Form
 {
     private const uint ULW_ALPHA = 0x00000002;
     private const byte AC_SRC_ALPHA = 0x01;
@@ -184,28 +147,31 @@ public class ArrowForm : Form
         }
     }
 
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool UpdateLayeredWindow(
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool UpdateLayeredWindow(
         IntPtr hwnd, IntPtr hdcDst, ref POINT pptDst, ref SIZE psize,
         IntPtr hdcSrc, ref POINT pptSrc, uint crKey, ref BLENDFUNCTION pblend, uint dwFlags);
 
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetDC(IntPtr hWnd);
+    [LibraryImport("user32.dll")]
+    private static partial IntPtr GetDC(IntPtr hWnd);
 
-    [DllImport("user32.dll")]
-    private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+    [LibraryImport("user32.dll")]
+    private static partial int ReleaseDC(IntPtr hWnd, IntPtr hDC);
 
-    [DllImport("gdi32.dll")]
-    private static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+    [LibraryImport("gdi32.dll")]
+    private static partial IntPtr CreateCompatibleDC(IntPtr hdc);
 
-    [DllImport("gdi32.dll")]
-    private static extern IntPtr SelectObject(IntPtr hdc, IntPtr hgdiobj);
+    [LibraryImport("gdi32.dll")]
+    private static partial IntPtr SelectObject(IntPtr hdc, IntPtr hgdiobj);
 
-    [DllImport("gdi32.dll")]
-    private static extern bool DeleteDC(IntPtr hdc);
+    [LibraryImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DeleteDC(IntPtr hdc);
 
-    [DllImport("gdi32.dll")]
-    private static extern bool DeleteObject(IntPtr hObject);
+    [LibraryImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DeleteObject(IntPtr hObject);
 
     protected override void OnShown(EventArgs e)
     {
@@ -267,7 +233,7 @@ public class ArrowForm : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _rotatedImage?.Dispose();
+        if (disposing) _rotatedImage.Dispose();
         base.Dispose(disposing);
     }
 

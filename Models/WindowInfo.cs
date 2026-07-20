@@ -104,7 +104,7 @@ public class SnapSettings
     public int PopupThreshold { get; set; } = 15;
 
     // 启用的边缘
-    public List<EdgeType> EnabledEdges { get; set; } = [EdgeType.Left, EdgeType.Right, EdgeType.Top, EdgeType.Bottom];
+    public List<EdgeType> EnabledEdges { get; set; } = [EdgeType.Left, EdgeType.Right, EdgeType.Top, EdgeType.Bottom, EdgeType.TopLeft, EdgeType.TopRight, EdgeType.BottomLeft, EdgeType.BottomRight];
 
     // 白名单（为空则管理所有窗口）
     public List<string> WhiteList { get; set; } = [];

@@ -1,22 +1,49 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using AnotherSide.Models;
 
 namespace AnotherSide.Services;
 
-/// <summary>
-///     设置管理服务
-/// </summary>
-public class SettingsService
+// 设置管理服务
+public static class SettingsService
 {
     private static readonly string SettingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "AnotherSide",
         "settings.json"
     );
+    
+    private static readonly JsonSerializerOptions _options = new()
+    {
+        AllowDuplicateProperties = false,
+        AllowOutOfOrderMetadataProperties = false,
+        AllowTrailingCommas = false,
+        DefaultBufferSize = 0,
+        DefaultIgnoreCondition = JsonIgnoreCondition.Never,
+        DictionaryKeyPolicy = null,
+        Encoder = null,
+        IgnoreReadOnlyFields = false,
+        IgnoreReadOnlyProperties = false,
+        IncludeFields = false,
+        MaxDepth = 0,
+        NewLine = "",
+        NumberHandling = JsonNumberHandling.Strict,
+        PreferredObjectCreationHandling = JsonObjectCreationHandling.Replace,
+        PropertyNameCaseInsensitive = false,
+        PropertyNamingPolicy = null,
+        ReadCommentHandling = JsonCommentHandling.Disallow,
+        ReferenceHandler = null,
+        RespectNullableAnnotations = false,
+        RespectRequiredConstructorParameters = false,
+        TypeInfoResolver = null,
+        UnknownTypeHandling = JsonUnknownTypeHandling.JsonElement,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip,
+        WriteIndented = true,
+        IndentCharacter = '\0',
+        IndentSize = 0
+    };
 
-    /// <summary>
-    ///     加载设置
-    /// </summary>
+    // 加载设置
     public static SnapSettings Load()
     {
         try
@@ -29,15 +56,13 @@ public class SettingsService
         }
         catch
         {
-            // 加载失败时使用默认设置
+            // ignored
         }
 
         return new SnapSettings();
     }
 
-    /// <summary>
-    ///     保存设置
-    /// </summary>
+    // 保存设置
     public static void Save(SnapSettings settings)
     {
         try
@@ -45,12 +70,12 @@ public class SettingsService
             var directory = Path.GetDirectoryName(SettingsPath);
             if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
 
-            var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
+            var json = JsonSerializer.Serialize(settings, _options);
             File.WriteAllText(SettingsPath, json);
         }
         catch
         {
-            // 保存失败时忽略
+            // ignored
         }
     }
 }
