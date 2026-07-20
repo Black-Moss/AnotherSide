@@ -9,8 +9,10 @@ namespace AnotherSide.Services;
 public class WindowSnapService
 {
     private const int SnapBackCooldownMs = 500;
+    private const int AnimationDurationMs = 200;
     private readonly Timer _checkTimer;
     private readonly Dictionary<IntPtr, RECT> _originalLayouts = new();
+    private readonly WindowAnimator _animator = new();
 
     // 冷却机制（防止快速循环）
     private readonly Dictionary<IntPtr, DateTime> _snapBackCooldowns = new();
@@ -303,7 +305,7 @@ public class WindowSnapService
         // 使用弹出位置计算窗口范围（不是原始位置）
         var width = state.OriginalRect.Width;
         var height = state.OriginalRect.Height;
-        var (popupX, popupY) = GetPopupPosition(state.Info.Handle, state.SnappedEdge, width, height);
+        var (popupX, popupY) = GetPopupPosition(state.Info.Handle, state.SnappedEdge, width, height, state.OriginalRect);
         var windowBottom = popupY + height;
         var windowRight = popupX + width;
 
@@ -398,7 +400,7 @@ public class WindowSnapService
             SnapBackWindow(state);
     }
 
-    // 吸附窗口（方案F：移到屏幕外，不用 HWND_BOTTOM）
+    // 吸附窗口（方案F：移到屏幕外，不带动画避免闪烁）
     private void SnapWindow(WindowState state)
     {
         var hWnd = state.Info.Handle;
@@ -406,10 +408,13 @@ public class WindowSnapService
         // 保存当前位置到原始布局（用于恢复）
         _originalLayouts[hWnd] = state.Info.Rect;
 
+        // 保存吸附时的位置（用于弹出时保持原始位置）
+        state.OriginalRect = state.Info.Rect;
+
         var width = state.Info.Width;
         var height = state.Info.Height;
 
-        // 移到屏幕外（不改变 z-order，不影响"显示桌面"）
+        // 直接移到屏幕外
         User32.MoveWindow(hWnd, -10000, state.Info.Top, width, height, true);
 
         state.SnapState = WindowSnapState.Snapped;
@@ -418,7 +423,7 @@ public class WindowSnapService
         OnStatusChanged?.Invoke(LocalizationService.Instance.GetString("window_snapped", state.SnappedEdge));
     }
 
-    // 弹出窗口（方案F：从屏幕外移回来）
+    // 弹出窗口（方案F：从屏幕外移回来，带动画）
     private void PopupWindow(WindowState state)
     {
         var hWnd = state.Info.Handle;
@@ -431,61 +436,101 @@ public class WindowSnapService
         var height = state.OriginalRect.Height;
 
         // 计算弹出位置（使用工作区域，考虑任务栏）
-        var (x, y) = GetPopupPosition(hWnd, state.SnappedEdge, width, height);
-
-        // 先用 TOPMOST 置顶（覆盖全屏窗口），再改为普通
-        User32.SetWindowPos(hWnd, User32.HWND_TOPMOST, x, y, width, height,
-            User32.SWP_NOACTIVATE | User32.SWP_SHOWWINDOW);
-        User32.SetWindowPos(hWnd, User32.HWND_NOTOPMOST, x, y, width, height,
-            User32.SWP_NOACTIVATE | User32.SWP_SHOWWINDOW);
+        var (x, y) = GetPopupPosition(hWnd, state.SnappedEdge, width, height, state.OriginalRect);
 
         state.SnapState = WindowSnapState.PoppedOut;
         state.IsHidden = false;
 
+        // 计算动画起始位置（屏幕边缘外）
+        var (startX, startY) = GetAnimationStartPosition(state.SnappedEdge, width, height, x, y);
+
+        // 动画弹出（指定起始位置，避免 GetWindowRect 时机问题）
+        _animator.Animate(hWnd, startX, startY, width, height, x, y, width, height, AnimationDurationMs, () =>
+        {
+            // 动画完成后置顶
+            User32.SetWindowPos(hWnd, User32.HWND_TOPMOST, x, y, width, height,
+                User32.SWP_NOACTIVATE | User32.SWP_SHOWWINDOW);
+            User32.SetWindowPos(hWnd, User32.HWND_NOTOPMOST, x, y, width, height,
+                User32.SWP_NOACTIVATE | User32.SWP_SHOWWINDOW);
+        });
+
         OnStatusChanged?.Invoke(LocalizationService.Instance.GetString("window_popped"));
     }
+    
+    // 计算动画起始位置（屏幕边缘外）
+    private static (int x, int y) GetAnimationStartPosition(EdgeType edge, int width, int height, int targetX, int targetY)
+    {
+        return edge switch
+        {
+            EdgeType.Left => (targetX - width, targetY),
+            EdgeType.Right => (targetX + width, targetY),
+            EdgeType.Top => (targetX, targetY - height),
+            EdgeType.Bottom => (targetX, targetY + height),
+            EdgeType.TopLeft => (targetX - width, targetY - height),
+            EdgeType.TopRight => (targetX + width, targetY - height),
+            EdgeType.BottomLeft => (targetX - width, targetY + height),
+            EdgeType.BottomRight => (targetX + width, targetY + height),
+            _ => (targetX, targetY)
+        };
+    }
 
-    // 计算弹出位置（使用工作区域，考虑任务栏位置）
-    private static (int x, int y) GetPopupPosition(IntPtr hWnd, EdgeType edge, int width, int height)
+    // 计算弹出位置（使用工作区域，考虑任务栏位置，保留窗口原始位置）
+    private static (int x, int y) GetPopupPosition(IntPtr hWnd, EdgeType edge, int width, int height, RECT originalRect)
     {
         // 使用工作区域（排除任务栏），支持侧边任务栏
         var workingArea = ScreenHelper.GetWorkingArea(hWnd);
 
         return edge switch
         {
-            // 左侧弹出：贴着工作区域左边缘
-            EdgeType.Left => (workingArea.Left, workingArea.Top + (workingArea.Height - height) / 2),
-            // 右侧弹出：贴着工作区域右边缘
-            EdgeType.Right => (workingArea.Right - width, workingArea.Top + (workingArea.Height - height) / 2),
-            // 上侧弹出：贴着工作区域上边缘
-            EdgeType.Top => (workingArea.Left + (workingArea.Width - width) / 2, workingArea.Top),
-            // 下侧弹出：贴着工作区域下边缘（在任务栏上方）
-            EdgeType.Bottom => (workingArea.Left + (workingArea.Width - width) / 2, workingArea.Bottom - height),
-            // 角落
-            EdgeType.TopLeft => (workingArea.Left, workingArea.Top),
-            EdgeType.TopRight => (workingArea.Right - width, workingArea.Top),
-            EdgeType.BottomLeft => (workingArea.Left, workingArea.Bottom - height),
-            EdgeType.BottomRight => (workingArea.Right - width, workingArea.Bottom - height),
+            // 左侧弹出：贴着工作区域左边缘，保留原始Y位置（限制在工作区域内）
+            EdgeType.Left => (workingArea.Left, Math.Clamp(originalRect.Top, workingArea.Top, workingArea.Bottom - height)),
+            // 右侧弹出：贴着工作区域右边缘，保留原始Y位置
+            EdgeType.Right => (workingArea.Right - width, Math.Clamp(originalRect.Top, workingArea.Top, workingArea.Bottom - height)),
+            // 上侧弹出：贴着工作区域上边缘，保留原始X位置
+            EdgeType.Top => (Math.Clamp(originalRect.Left, workingArea.Left, workingArea.Right - width), workingArea.Top),
+            // 下侧弹出：贴着工作区域下边缘，保留原始X位置
+            EdgeType.Bottom => (Math.Clamp(originalRect.Left, workingArea.Left, workingArea.Right - width), workingArea.Bottom - height),
+            // 角落：保留原始位置（限制在工作区域内）
+            EdgeType.TopLeft => (Math.Clamp(originalRect.Left, workingArea.Left, workingArea.Right - width),
+                                 Math.Clamp(originalRect.Top, workingArea.Top, workingArea.Bottom - height)),
+            EdgeType.TopRight => (Math.Clamp(originalRect.Left, workingArea.Left, workingArea.Right - width),
+                                  Math.Clamp(originalRect.Top, workingArea.Top, workingArea.Bottom - height)),
+            EdgeType.BottomLeft => (Math.Clamp(originalRect.Left, workingArea.Left, workingArea.Right - width),
+                                    Math.Clamp(originalRect.Top, workingArea.Top, workingArea.Bottom - height)),
+            EdgeType.BottomRight => (Math.Clamp(originalRect.Left, workingArea.Left, workingArea.Right - width),
+                                     Math.Clamp(originalRect.Top, workingArea.Top, workingArea.Bottom - height)),
             _ => (0, 0)
         };
     }
 
-    // 缩回窗口（方案F：移到屏幕外）
+    // 缩回窗口（方案F：动画移到刚出屏幕的位置，完成后移到远处）
     private void SnapBackWindow(WindowState state)
     {
         var hWnd = state.Info.Handle;
+        var width = state.OriginalRect.Width;
+        var height = state.OriginalRect.Height;
 
-        var width = state.Info.Width;
-        var height = state.Info.Height;
+        // 计算弹出位置作为动画起始位置
+        var (popupX, popupY) = GetPopupPosition(hWnd, state.SnappedEdge, width, height, state.OriginalRect);
 
-        // 移到屏幕外
-        User32.MoveWindow(hWnd, -10000, state.Info.Top, width, height, true);
+        // 计算动画结束位置（刚好出屏幕，与弹出动画的起始位置对称）
+        var (endX, endY) = GetAnimationStartPosition(state.SnappedEdge, width, height, popupX, popupY);
 
+        // 先设置状态，防止重复触发
         state.SnapState = WindowSnapState.Snapped;
         state.IsHidden = true;
 
         // 设置冷却时间，防止快速循环
         _snapBackCooldowns[hWnd] = DateTime.UtcNow.AddMilliseconds(SnapBackCooldownMs);
+
+        // 动画缩回：从弹出位置到刚出屏幕（用户可见的动画）
+        // 动画完成后，再移到远处隐藏
+        _animator.Animate(hWnd, popupX, popupY, width, height,
+            endX, endY, width, height, AnimationDurationMs, () =>
+            {
+                // 动画完成后移到屏幕外远处
+                User32.MoveWindow(hWnd, -10000, state.OriginalRect.Top, width, height, true);
+            });
 
         OnStatusChanged?.Invoke(LocalizationService.Instance.GetString("window_snapped_back"));
     }
