@@ -14,6 +14,8 @@ public class WindowSnapService
 
     // 冷却机制（防止快速循环）
     private readonly Dictionary<IntPtr, DateTime> _snapBackCooldowns = new();
+    // 弹出后冷却（防止弹出后立即缩回，如显示桌面场景）
+    private readonly Dictionary<IntPtr, DateTime> _popupCooldowns = new();
     private readonly WindowTracker _tracker;
     private readonly Dictionary<IntPtr, WindowState> _windowStates = new();
     private bool _isDragging;
@@ -281,6 +283,9 @@ public class WindowSnapService
                     CheckPopup(state, cursorPos);
                     break;
                 case WindowSnapState.PoppedOut:
+                    // 弹出后冷却期间不检查缩回（给用户时间将鼠标移到窗口上）
+                    if (_popupCooldowns.TryGetValue(key, out var popupCooldownEnd) && now < popupCooldownEnd)
+                        continue;
                     CheckSnapBack(state, cursorPos);
                     break;
                 case WindowSnapState.Normal:
@@ -439,17 +444,29 @@ public class WindowSnapService
         state.SnapState = WindowSnapState.PoppedOut;
         state.IsHidden = false;
 
+        // 弹出后冷却（防止显示桌面等场景下立即被缩回）
+        _popupCooldowns[hWnd] = DateTime.UtcNow.AddMilliseconds(_settings.AnimationDurationMs + 200);
+
         // 计算动画起始位置（屏幕边缘外）
         var (startX, startY) = GetAnimationStartPosition(state.SnappedEdge, width, height, x, y);
+
+        // 动画开始前立即切换焦点（与动画同时进行，避免视觉卡顿）
+        // 如果用户正在拖拽窗口，跳过焦点切换（避免回弹）
+        if (!(_isDragging && _trackedWindow == hWnd))
+            FocusHelper.BringToFront(hWnd);
 
         // 动画弹出（指定起始位置，避免 GetWindowRect 时机问题）
         _animator.Animate(hWnd, startX, startY, width, height, x, y, width, height, _settings.AnimationDurationMs, () =>
         {
-            // 动画完成后置顶
-            User32.SetWindowPos(hWnd, User32.HWND_TOPMOST, x, y, width, height,
-                User32.SWP_NOACTIVATE | User32.SWP_SHOWWINDOW);
-            User32.SetWindowPos(hWnd, User32.HWND_NOTOPMOST, x, y, width, height,
-                User32.SWP_NOACTIVATE | User32.SWP_SHOWWINDOW);
+            // 如果用户正在拖拽窗口，跳过置顶操作（避免回弹）
+            if (_isDragging && _trackedWindow == hWnd)
+                return;
+
+            // 动画完成后调整Z序（不移动位置，避免回弹）
+            User32.SetWindowPos(hWnd, User32.HWND_TOPMOST, 0, 0, 0, 0,
+                User32.SWP_NOMOVE | User32.SWP_NOSIZE | User32.SWP_NOACTIVATE | User32.SWP_SHOWWINDOW);
+            User32.SetWindowPos(hWnd, User32.HWND_NOTOPMOST, 0, 0, 0, 0,
+                User32.SWP_NOMOVE | User32.SWP_NOSIZE | User32.SWP_NOACTIVATE | User32.SWP_SHOWWINDOW);
         });
 
         OnStatusChanged?.Invoke(LocalizationService.Instance.GetString("window_popped"));
@@ -488,15 +505,11 @@ public class WindowSnapService
             EdgeType.Top => (Math.Clamp(originalRect.Left, workingArea.Left, workingArea.Right - width), workingArea.Top),
             // 下侧弹出：贴着工作区域下边缘，保留原始X位置
             EdgeType.Bottom => (Math.Clamp(originalRect.Left, workingArea.Left, workingArea.Right - width), workingArea.Bottom - height),
-            // 角落：保留原始位置（限制在工作区域内）
-            EdgeType.TopLeft => (Math.Clamp(originalRect.Left, workingArea.Left, workingArea.Right - width),
-                                 Math.Clamp(originalRect.Top, workingArea.Top, workingArea.Bottom - height)),
-            EdgeType.TopRight => (Math.Clamp(originalRect.Left, workingArea.Left, workingArea.Right - width),
-                                  Math.Clamp(originalRect.Top, workingArea.Top, workingArea.Bottom - height)),
-            EdgeType.BottomLeft => (Math.Clamp(originalRect.Left, workingArea.Left, workingArea.Right - width),
-                                    Math.Clamp(originalRect.Top, workingArea.Top, workingArea.Bottom - height)),
-            EdgeType.BottomRight => (Math.Clamp(originalRect.Left, workingArea.Left, workingArea.Right - width),
-                                     Math.Clamp(originalRect.Top, workingArea.Top, workingArea.Bottom - height)),
+            // 角落：直接贴着工作区域角落（不留间隙，避免闪烁）
+            EdgeType.TopLeft => (workingArea.Left, workingArea.Top),
+            EdgeType.TopRight => (workingArea.Right - width, workingArea.Top),
+            EdgeType.BottomLeft => (workingArea.Left, workingArea.Bottom - height),
+            EdgeType.BottomRight => (workingArea.Right - width, workingArea.Bottom - height),
             _ => (0, 0)
         };
     }
@@ -583,6 +596,7 @@ public class WindowSnapService
         {
             _windowStates.Remove(handle);
             _snapBackCooldowns.Remove(handle);
+            _popupCooldowns.Remove(handle);
         }
     }
 }

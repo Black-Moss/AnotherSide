@@ -70,6 +70,10 @@ public class WindowTracker
         if (User32.IsIconic(hWnd))
             return false;
 
+        // 跳过最大化的窗口（最大化窗口无法正常吸附）
+        if (User32.IsZoomed(hWnd))
+            return false;
+
         // 获取窗口样式
         var style = User32.GetWindowLongPtrW(hWnd, User32.GWL_STYLE);
         var exStyle = User32.GetWindowLongPtrW(hWnd, User32.GWL_EXSTYLE);

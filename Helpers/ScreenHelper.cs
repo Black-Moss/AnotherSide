@@ -62,6 +62,41 @@ public static class ScreenHelper
         // 默认任务栏在底部
         return EdgeType.Bottom;
     }
+
+    /// <summary>
+    /// 检测指定窗口是否处于全屏状态（最大化 或 覆盖整个屏幕）
+    /// 排除桌面窗口和任务栏
+    /// </summary>
+    public static bool IsWindowFullscreen(IntPtr hWnd)
+    {
+        if (hWnd == IntPtr.Zero) return false;
+
+        // 排除桌面窗口（Explorer 的 WorkerW/Progman）
+        if (IsDesktopWindow(hWnd))
+            return false;
+
+        // 最大化窗口覆盖整个屏幕
+        if (User32.IsZoomed(hWnd))
+            return true;
+
+        // 无边框窗口覆盖整个屏幕
+        if (!User32.GetWindowRect(hWnd, out var rect)) return false;
+        var bounds = GetScreenBounds(hWnd);
+        return rect.Left <= bounds.Left && rect.Top <= bounds.Top &&
+               rect.Right >= bounds.Right && rect.Bottom >= bounds.Bottom;
+    }
+
+    /// <summary>
+    /// 检测指定窗口是否是桌面窗口
+    /// </summary>
+    private static bool IsDesktopWindow(IntPtr hWnd)
+    {
+        // 检查窗口类名（桌面窗口的类名是 "WorkerW" 或 "Progman"）
+        var className = new System.Text.StringBuilder(256);
+        User32.GetClassName(hWnd, className, 256);
+        var name = className.ToString();
+        return name is "WorkerW" or "Progman" or "Shell_TrayWnd";
+    }
 }
 
 // 数学计算辅助
