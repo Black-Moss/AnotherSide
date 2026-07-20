@@ -62,6 +62,8 @@
   "animation_duration_desc": "Duration of window popup/snap-back animation",
   "snap_back_cooldown": "Snap-back Cooldown",
   "snap_back_cooldown_desc": "Time after snap-back before popup can trigger again",
+  "use_hide": "Hide Window Completely",
+  "use_hide_desc": "Use SW_HIDE to hide windows when snapped (not shown in taskbar)",
   "pixels": "pixels",
   "milliseconds": "ms"
 }

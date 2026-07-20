@@ -62,6 +62,8 @@
   "animation_duration_desc": "窗口弹出/缩回动画的持续时间",
   "snap_back_cooldown": "缩回冷却",
   "snap_back_cooldown_desc": "缩回后多久内不触发弹出",
+  "use_hide": "完全隐藏窗口",
+  "use_hide_desc": "吸附时完全隐藏窗口（SW_HIDE），不在任务栏显示",
   "pixels": "像素",
   "milliseconds": "毫秒"
 }

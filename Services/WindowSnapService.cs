@@ -78,8 +78,8 @@ public class WindowSnapService
         foreach (var kvp in _originalLayouts)
             try
             {
-                if (!User32.IsWindowVisible(kvp.Key)) continue;
-                User32.ShowWindow(kvp.Key, User32.SW_RESTORE);
+                // 先显示窗口（处理 SW_HIDE 隐藏的窗口）
+                User32.ShowWindow(kvp.Key, User32.SW_SHOW);
                 User32.SetWindowPos(kvp.Key, User32.HWND_TOP,
                     kvp.Value.Left, kvp.Value.Top, kvp.Value.Width, kvp.Value.Height,
                     User32.SWP_NOZORDER | User32.SWP_NOACTIVATE);
@@ -106,15 +106,13 @@ public class WindowSnapService
 
             try
             {
-                if (User32.IsWindowVisible(hWnd))
-                {
-                    User32.ShowWindow(hWnd, User32.SW_RESTORE);
-                    User32.SetWindowPos(hWnd, User32.HWND_TOP,
-                        state.OriginalRect.Left, state.OriginalRect.Top,
-                        state.OriginalRect.Width, state.OriginalRect.Height,
-                        User32.SWP_NOZORDER | User32.SWP_NOACTIVATE);
-                    restoredCount++;
-                }
+                // 先显示窗口（处理 SW_HIDE 隐藏的窗口）
+                User32.ShowWindow(hWnd, User32.SW_SHOW);
+                User32.SetWindowPos(hWnd, User32.HWND_TOP,
+                    state.OriginalRect.Left, state.OriginalRect.Top,
+                    state.OriginalRect.Width, state.OriginalRect.Height,
+                    User32.SWP_NOZORDER | User32.SWP_NOACTIVATE);
+                restoredCount++;
             }
             catch
             {
@@ -403,7 +401,7 @@ public class WindowSnapService
             SnapBackWindow(state);
     }
 
-    // 吸附窗口（方案F：移到屏幕外，不带动画避免闪烁）
+    // 吸附窗口（方案E：使用 SW_HIDE 完全隐藏窗口）
     private void SnapWindow(WindowState state)
     {
         var hWnd = state.Info.Handle;
@@ -414,11 +412,17 @@ public class WindowSnapService
         // 保存吸附时的位置（用于弹出时保持原始位置）
         state.OriginalRect = state.Info.Rect;
 
-        var width = state.Info.Width;
-        var height = state.Info.Height;
-
-        // 直接移到屏幕外
-        User32.MoveWindow(hWnd, -10000, state.Info.Top, width, height, true);
+        // 根据设置选择隐藏方式
+        if (_settings.UseHide)
+        {
+            // 方案E：完全隐藏窗口（不在任务栏显示，不占用渲染资源）
+            User32.ShowWindow(hWnd, User32.SW_HIDE);
+        }
+        else
+        {
+            // 方案F：移到屏幕外（窗口仍可见但被遮挡）
+            User32.MoveWindow(hWnd, -10000, state.Info.Top, state.Info.Width, state.Info.Height, true);
+        }
 
         state.SnapState = WindowSnapState.Snapped;
         state.IsHidden = true;
@@ -426,12 +430,16 @@ public class WindowSnapService
         OnStatusChanged?.Invoke(LocalizationService.Instance.GetString("window_snapped", state.SnappedEdge));
     }
 
-    // 弹出窗口（方案F：从屏幕外移回来，带动画）
+    // 弹出窗口（方案E：显示窗口 + 从屏幕外滑入动画）
     private void PopupWindow(WindowState state)
     {
         var hWnd = state.Info.Handle;
 
-        // 先恢复窗口（处理"显示桌面"导致的最小化）
+        // 先显示窗口（如果被 SW_HIDE 隐藏）
+        if (!User32.IsWindowVisible(hWnd))
+            User32.ShowWindow(hWnd, User32.SW_SHOW);
+
+        // 处理"显示桌面"导致的最小化
         if (User32.IsIconic(hWnd))
             User32.ShowWindow(hWnd, User32.SW_RESTORE);
 
@@ -449,6 +457,9 @@ public class WindowSnapService
 
         // 计算动画起始位置（屏幕边缘外）
         var (startX, startY) = GetAnimationStartPosition(state.SnappedEdge, width, height, x, y);
+
+        // 保存当前前台窗口（用于缩回时恢复焦点）
+        state.PreviousFocusedWindow = User32.GetForegroundWindow();
 
         // 动画开始前立即切换焦点（与动画同时进行，避免视觉卡顿）
         // 如果用户正在拖拽窗口，跳过焦点切换（避免回弹）
@@ -536,11 +547,22 @@ public class WindowSnapService
 
         // 动画缩回：从弹出位置到刚出屏幕（用户可见的动画）
         // 动画完成后，再移到远处隐藏
+        var previousHwnd = state.PreviousFocusedWindow;
+
+        // 只在弹出窗口仍然是前台窗口时才恢复焦点
+        // 如果用户已切换到其他窗口（如新打开的窗口C），不干扰当前焦点
+        var currentForeground = User32.GetForegroundWindow();
+        if (currentForeground == hWnd)
+            FocusHelper.BringToFront(previousHwnd);
+
         _animator.Animate(hWnd, popupX, popupY, width, height,
             endX, endY, width, height, _settings.AnimationDurationMs, () =>
             {
-                // 动画完成后移到屏幕外远处
-                User32.MoveWindow(hWnd, -10000, state.OriginalRect.Top, width, height, true);
+                // 动画完成后隐藏窗口
+                if (_settings.UseHide)
+                    User32.ShowWindow(hWnd, User32.SW_HIDE);
+                else
+                    User32.MoveWindow(hWnd, -10000, state.OriginalRect.Top, width, height, true);
             });
 
         OnStatusChanged?.Invoke(LocalizationService.Instance.GetString("window_snapped_back"));

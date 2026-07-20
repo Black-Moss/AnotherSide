@@ -75,6 +75,9 @@ public class WindowState(WindowInfo info)
     // 窗口开始移动时是否在边缘附近（用于区分"原本在边缘"和"主动拖到边缘"）
     public bool WasNearEdgeWhenMoveStarted { get; set; }
 
+    // 弹出前的前台窗口（用于缩回时恢复焦点）
+    public IntPtr PreviousFocusedWindow { get; set; }
+
     // 创建窗口状态，初始化最后位置为当前位置（避免服务启动时误判移动）
 
     // 重置状态到正常
@@ -105,6 +108,9 @@ public class SnapSettings
 
     // 动画时长（毫秒）
     public int AnimationDurationMs { get; set; } = 200;
+
+    // 完全隐藏窗口（SW_HIDE 替代 MoveWindow 到屏幕外）
+    public bool UseHide { get; set; } = true;
 
     // 缩回冷却时间（毫秒）
     public int SnapBackCooldownMs { get; set; } = 500;

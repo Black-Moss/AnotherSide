@@ -23,6 +23,7 @@ public partial class SettingForm : Form
     // 显示参数控件
     private NumericUpDown _numAnimationDuration;
     private NumericUpDown _numSnapBackCooldown;
+    private CheckBox _chkUseHide;
 
     // 边缘设置控件
     private CheckBox _chkLeft, _chkRight, _chkTop, _chkBottom;
@@ -33,7 +34,7 @@ public partial class SettingForm : Form
 
     // 标签控件（用于本地化更新）
     private Label _lblSnapDistance, _lblCheckInterval, _lblPopupThreshold;
-    private Label _lblAnimationDuration, _lblSnapBackCooldown;
+    private Label _lblAnimationDuration, _lblSnapBackCooldown, _lblUseHide;
     private Label _lblLanguage;
     private Button _btnStart, _btnStop, _btnRecord, _btnRestore;
     private Button _btnCancel, _btnOK, _btnApply;
@@ -64,6 +65,8 @@ public partial class SettingForm : Form
         _chkBottomRight = new CheckBox();
         _numAnimationDuration = new NumericUpDown();
         _numSnapBackCooldown = new NumericUpDown();
+        _chkUseHide = new CheckBox();
+        _lblUseHide = new Label();
         _languageCombo = new ComboBox();
         _lblSnapDistance = new Label();
         _lblCheckInterval = new Label();
@@ -271,14 +274,20 @@ public partial class SettingForm : Form
         cooldownPanel.Controls.Add(_numSnapBackCooldown);
         cooldownPanel.Controls.Add(new Label { Text = "ms", AutoSize = true, Padding = new Padding(4, 4, 0, 0) });
 
+        _lblUseHide = new Label
+            { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
+        _chkUseHide = new CheckBox { AutoSize = true, Checked = true, Padding = new Padding(0, 4, 0, 0) };
+
         panel.Controls.Add(_lblAnimationDuration, 0, 0);
         panel.Controls.Add(animPanel, 1, 0);
         panel.Controls.Add(_lblSnapBackCooldown, 0, 1);
         panel.Controls.Add(cooldownPanel, 1, 1);
+        panel.Controls.Add(_lblUseHide, 0, 2);
+        panel.Controls.Add(_chkUseHide, 1, 2);
 
         // 分隔线
         var sep = new Label { AutoSize = false, Height = 1, Dock = DockStyle.Top, BorderStyle = BorderStyle.Fixed3D };
-        panel.Controls.Add(sep, 0, 2);
+        panel.Controls.Add(sep, 0, 3);
         panel.SetColumnSpan(sep, 2);
 
         // 语言选择（从基本设置移入）
@@ -291,8 +300,8 @@ public partial class SettingForm : Form
         langPanel.Controls.Add(_lblLanguage);
         langPanel.Controls.Add(_languageCombo);
 
-        panel.Controls.Add(_lblLanguage, 0, 3);
-        panel.Controls.Add(langPanel, 1, 3);
+        panel.Controls.Add(_lblLanguage, 0, 4);
+        panel.Controls.Add(langPanel, 1, 4);
 
         tab.Controls.Add(panel);
     }
@@ -449,6 +458,7 @@ public partial class SettingForm : Form
         // 显示参数
         _lblAnimationDuration.Text = loc.GetString("animation_duration");
         _lblSnapBackCooldown.Text = loc.GetString("snap_back_cooldown");
+        _lblUseHide.Text = loc.GetString("use_hide");
 
         // 语言
         _lblLanguage.Text = loc.GetString("language") + ':';
@@ -503,6 +513,8 @@ public partial class SettingForm : Form
         _numPopupThreshold.Value = _settings.PopupThreshold;
         _numAnimationDuration.Value = _settings.AnimationDurationMs;
         _numSnapBackCooldown.Value = _settings.SnapBackCooldownMs;
+        _chkUseHide.Checked = _settings.UseHide;
+        _chkUseHide.Checked = _settings.UseHide;
         _chkAutoStart.Checked = _settings.AutoStart;
         _chkShowArrow.Checked = _settings.ShowArrow;
         _chkRestoreOnExit.Checked = _settings.RestoreOnExit;
@@ -524,6 +536,8 @@ public partial class SettingForm : Form
         _settings.PopupThreshold = (int)_numPopupThreshold.Value;
         _settings.AnimationDurationMs = (int)_numAnimationDuration.Value;
         _settings.SnapBackCooldownMs = (int)_numSnapBackCooldown.Value;
+        _settings.UseHide = _chkUseHide.Checked;
+        _settings.UseHide = _chkUseHide.Checked;
         _settings.AutoStart = _chkAutoStart.Checked;
         _settings.ShowArrow = _chkShowArrow.Checked;
         _settings.RestoreOnExit = _chkRestoreOnExit.Checked;
