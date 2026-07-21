@@ -32,7 +32,7 @@ public class WindowSnapService
         _settings = settings ?? new SnapSettings();
 
         _checkTimer = new Timer();
-        _checkTimer.Interval = _settings.CheckInterval;
+        _checkTimer.Interval = _settings.Base.CheckInterval;
         _checkTimer.Tick += OnTimerTick;
     }
 
@@ -60,7 +60,7 @@ public class WindowSnapService
     public void UpdateSettings(SnapSettings settings)
     {
         _settings = settings;
-        _checkTimer.Interval = settings.CheckInterval;
+        _checkTimer.Interval = settings.Base.CheckInterval;
     }
 
     public void RecordAllWindowLayouts()
@@ -200,11 +200,18 @@ public class WindowSnapService
         var windowInfo = WindowTracker.GetWindowInfo(_trackedWindow);
         if (windowInfo == null) return;
 
-        var nearEdge = WindowTracker.GetNearEdge(_trackedWindow, _settings.SnapDistance);
-        OnStatusChanged?.Invoke($"[调试] 边缘检测: {nearEdge}, 窗口位置=({windowInfo.Left},{windowInfo.Top}), 吸附距离={_settings.SnapDistance}");
+        // 检查窗口是否被过滤器允许（白名单/黑名单）
+        if (!WindowTracker.IsWindowAllowed(_trackedWindow, _settings.Filter))
+        {
+            OnStatusChanged?.Invoke($"[调试] 窗口被过滤: {windowInfo.Title}");
+            return;
+        }
+
+        var nearEdge = WindowTracker.GetNearEdge(_trackedWindow, _settings.Base.SnapDistance);
+        OnStatusChanged?.Invoke($"[调试] 边缘检测: {nearEdge}, 窗口位置=({windowInfo.Left},{windowInfo.Top}), 吸附距离={_settings.Base.SnapDistance}");
 
         // 过滤未启用的边缘
-        if (nearEdge.HasValue && !_settings.EnabledEdges.Contains(nearEdge.Value))
+        if (nearEdge.HasValue && !_settings.IsEdgeEnabled(nearEdge.Value))
         {
             OnStatusChanged?.Invoke($"[调试] 边缘 {nearEdge.Value} 未启用");
             nearEdge = null;
@@ -246,7 +253,7 @@ public class WindowSnapService
 
         if (_isDragging && hasState && state!.SnapState == WindowSnapState.NearEdge)
         {
-            var nearEdge = WindowTracker.GetNearEdge(_trackedWindow, _settings.SnapDistance);
+            var nearEdge = WindowTracker.GetNearEdge(_trackedWindow, _settings.Base.SnapDistance);
             OnStatusChanged?.Invoke($"[调试] 准备吸附: 边缘={nearEdge}");
             if (nearEdge.HasValue)
             {
@@ -301,7 +308,7 @@ public class WindowSnapService
     private void CheckPopup(WindowState state, NativeMethods.POINT cursorPos)
     {
         var workingArea = ScreenHelper.GetWorkingArea(state.Info.Handle);
-        var threshold = _settings.PopupThreshold;
+        var threshold = _settings.Base.PopupThreshold;
 
         // 使用弹出位置计算窗口范围（不是原始位置）
         var width = state.OriginalRect.Width;
@@ -413,7 +420,7 @@ public class WindowSnapService
         state.OriginalRect = state.Info.Rect;
 
         // 根据设置选择隐藏方式
-        if (_settings.UseHide)
+        if (_settings.Display.UseHide)
         {
             // 方案E：完全隐藏窗口（不在任务栏显示，不占用渲染资源）
             User32.ShowWindow(hWnd, User32.SW_HIDE);
@@ -453,7 +460,7 @@ public class WindowSnapService
         state.IsHidden = false;
 
         // 弹出后冷却（防止显示桌面等场景下立即被缩回）
-        _popupCooldowns[hWnd] = DateTime.UtcNow.AddMilliseconds(_settings.AnimationDurationMs + 200);
+        _popupCooldowns[hWnd] = DateTime.UtcNow.AddMilliseconds(_settings.Display.AnimationDurationMs + 200);
 
         // 计算动画起始位置（屏幕边缘外）
         var (startX, startY) = GetAnimationStartPosition(state.SnappedEdge, width, height, x, y);
@@ -467,7 +474,7 @@ public class WindowSnapService
             FocusHelper.BringToFront(hWnd);
 
         // 动画弹出（指定起始位置，避免 GetWindowRect 时机问题）
-        _animator.Animate(hWnd, startX, startY, width, height, x, y, width, height, _settings.AnimationDurationMs, () =>
+        _animator.Animate(hWnd, startX, startY, width, height, x, y, width, height, _settings.Display.AnimationDurationMs, () =>
         {
             // 如果用户正在拖拽窗口，跳过置顶操作（避免回弹）
             if (_isDragging && _trackedWindow == hWnd)
@@ -543,7 +550,7 @@ public class WindowSnapService
         state.IsHidden = true;
 
         // 设置冷却时间，防止快速循环
-        _snapBackCooldowns[hWnd] = DateTime.UtcNow.AddMilliseconds(_settings.SnapBackCooldownMs);
+        _snapBackCooldowns[hWnd] = DateTime.UtcNow.AddMilliseconds(_settings.Display.SnapBackCooldownMs);
 
         // 动画缩回：从弹出位置到刚出屏幕（用户可见的动画）
         // 动画完成后，再移到远处隐藏
@@ -556,10 +563,10 @@ public class WindowSnapService
             FocusHelper.BringToFront(previousHwnd);
 
         _animator.Animate(hWnd, popupX, popupY, width, height,
-            endX, endY, width, height, _settings.AnimationDurationMs, () =>
+            endX, endY, width, height, _settings.Display.AnimationDurationMs, () =>
             {
                 // 动画完成后隐藏窗口
-                if (_settings.UseHide)
+                if (_settings.Display.UseHide)
                     User32.ShowWindow(hWnd, User32.SW_HIDE);
                 else
                     User32.MoveWindow(hWnd, -10000, state.OriginalRect.Top, width, height, true);

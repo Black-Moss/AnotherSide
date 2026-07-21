@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using AnotherSide.Models;
 
 namespace AnotherSide.Services;
@@ -8,39 +7,14 @@ namespace AnotherSide.Services;
 public static class SettingsService
 {
     private static readonly string SettingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "AnotherSide",
+        AppContext.BaseDirectory,
         "settings.json"
     );
-    
+
     private static readonly JsonSerializerOptions _options = new()
     {
-        AllowDuplicateProperties = false,
-        AllowOutOfOrderMetadataProperties = false,
-        AllowTrailingCommas = false,
-        DefaultBufferSize = 0,
-        DefaultIgnoreCondition = JsonIgnoreCondition.Never,
-        DictionaryKeyPolicy = null,
-        Encoder = null,
-        IgnoreReadOnlyFields = false,
-        IgnoreReadOnlyProperties = false,
-        IncludeFields = false,
-        MaxDepth = 0,
-        NewLine = "",
-        NumberHandling = JsonNumberHandling.Strict,
-        PreferredObjectCreationHandling = JsonObjectCreationHandling.Replace,
-        PropertyNameCaseInsensitive = false,
-        PropertyNamingPolicy = null,
-        ReadCommentHandling = JsonCommentHandling.Disallow,
-        ReferenceHandler = null,
-        RespectNullableAnnotations = false,
-        RespectRequiredConstructorParameters = false,
-        TypeInfoResolver = null,
-        UnknownTypeHandling = JsonUnknownTypeHandling.JsonElement,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip,
         WriteIndented = true,
-        IndentCharacter = '\0',
-        IndentSize = 0
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
     };
 
     // 加载设置
@@ -54,9 +28,9 @@ public static class SettingsService
                 return JsonSerializer.Deserialize<SnapSettings>(json) ?? new SnapSettings();
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // ignored
+            System.Diagnostics.Debug.WriteLine($"[SettingsService] Load failed: {ex.Message}");
         }
 
         return new SnapSettings();
@@ -68,14 +42,16 @@ public static class SettingsService
         try
         {
             var directory = Path.GetDirectoryName(SettingsPath);
-            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory)) Directory.CreateDirectory(directory);
+            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+                Directory.CreateDirectory(directory);
 
             var json = JsonSerializer.Serialize(settings, _options);
             File.WriteAllText(SettingsPath, json);
+            System.Diagnostics.Debug.WriteLine($"[SettingsService] Saved to: {SettingsPath}");
         }
-        catch
+        catch (Exception ex)
         {
-            // ignored
+            System.Diagnostics.Debug.WriteLine($"[SettingsService] Save failed: {ex.Message}\n{ex.StackTrace}");
         }
     }
 }

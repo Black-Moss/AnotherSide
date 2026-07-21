@@ -14,19 +14,17 @@ internal static class Program
     {
         ApplicationConfiguration.Initialize();
 
-        // 加载箭头图片
-        var arrowPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "arrow.png");
-        if (File.Exists(arrowPath))
-            ScreenArrowRenderer.LoadArrowImage(arrowPath);
-
         // 加载设置
         var settings = SettingsService.Load();
+
+        // 根据设置加载箭头图片
+        ScreenArrowRenderer.LoadSettings(settings.Custom.Arrow);
 
         // 创建服务
         _snapService = new WindowSnapService(settings);
 
         // 如果设置了开机自启动，则自动开始监控
-        if (settings.AutoStart) _snapService.Start();
+        if (settings.Base.AutoStart) _snapService.Start();
 
         // 创建设置窗体
         _settingForm = new SettingForm(_snapService);

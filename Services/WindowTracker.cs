@@ -94,6 +94,99 @@ public class WindowTracker
         return true;
     }
 
+    /// <summary>
+    /// 检查窗口是否被过滤器允许（标题过滤 + 应用过滤）
+    /// </summary>
+    public static bool IsWindowAllowed(IntPtr hWnd, FilterSettings filter)
+    {
+        if (filter == null) return true;
+
+        // === 标题过滤 ===
+        var length = User32.GetWindowTextLengthW(hWnd);
+        var title = "";
+        if (length > 0)
+        {
+            var titleBuilder = new StringBuilder(length + 1);
+            User32.GetWindowText(hWnd, titleBuilder, titleBuilder.Capacity);
+            title = titleBuilder.ToString();
+        }
+
+        // 标题黑名单优先
+        if (filter.TitleBlackList.Count > 0 && title.Length > 0)
+        {
+            foreach (var pattern in filter.TitleBlackList)
+            {
+                if (title.Contains(pattern, StringComparison.OrdinalIgnoreCase))
+                    return false;
+            }
+        }
+
+        // 标题白名单：非空则只允许匹配
+        if (filter.TitleWhiteList.Count > 0)
+        {
+            var titleMatch = false;
+            foreach (var pattern in filter.TitleWhiteList)
+            {
+                if (title.Contains(pattern, StringComparison.OrdinalIgnoreCase))
+                {
+                    titleMatch = true;
+                    break;
+                }
+            }
+            if (!titleMatch) return false;
+        }
+
+        // === 应用过滤 ===
+        var exeName = GetProcessExeName(hWnd);
+
+        // 应用黑名单优先
+        if (filter.AppBlackList.Count > 0 && exeName.Length > 0)
+        {
+            foreach (var pattern in filter.AppBlackList)
+            {
+                if (exeName.Contains(pattern, StringComparison.OrdinalIgnoreCase))
+                    return false;
+            }
+        }
+
+        // 应用白名单：非空则只允许匹配
+        if (filter.AppWhiteList.Count > 0)
+        {
+            var appMatch = false;
+            foreach (var pattern in filter.AppWhiteList)
+            {
+                if (exeName.Contains(pattern, StringComparison.OrdinalIgnoreCase))
+                {
+                    appMatch = true;
+                    break;
+                }
+            }
+            if (!appMatch) return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// 获取窗口所属进程的 .exe 名称
+    /// </summary>
+    private static string GetProcessExeName(IntPtr hWnd)
+    {
+        try
+        {
+            User32.GetWindowThreadProcessId(hWnd, out var processId);
+            if (processId == 0) return "";
+            var process = System.Diagnostics.Process.GetProcessById((int)processId);
+            var modulePath = process.MainModule?.FileName;
+            if (string.IsNullOrEmpty(modulePath)) return "";
+            return Path.GetFileName(modulePath); // 只取文件名，如 "notepad.exe"
+        }
+        catch
+        {
+            return "";
+        }
+    }
+
     // 判断窗口是否靠近边缘
     public static EdgeType? GetNearEdge(IntPtr hWnd, int snapDistance)
     {
