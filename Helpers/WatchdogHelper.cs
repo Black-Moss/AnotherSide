@@ -14,7 +14,6 @@ public static class WatchdogHelper
     private static readonly string TempDir = Path.GetTempPath();
     private static readonly string HeartbeatFile = Path.Combine(TempDir, "anotherside_heartbeat.txt");
     private static readonly string SnapStateFile = Path.Combine(TempDir, "anotherside_snap_state.json");
-    private static readonly string LogFile = Path.Combine(TempDir, "anotherside_watchdog.log");
 
     // 心跳超时阈值（秒）：超过此时间未更新心跳视为进程已死
     private const int HeartbeatTimeoutSeconds = 10;
@@ -22,30 +21,14 @@ public static class WatchdogHelper
     private const int WatchdogCheckIntervalSeconds = 3;
     // 主进程心跳更新间隔（毫秒）
     private const int HeartbeatIntervalMs = 2000;
+    // 守护进程最大重启次数（防止无限循环）
+    private const int MaxWatchdogRestarts = 5;
 
     private static Process? _watchdogProcess;
     private static System.Windows.Forms.Timer? _heartbeatTimer;
     private static readonly List<SnappedWindowInfo> _snappedWindows = new();
     private static readonly object _lock = new();
     private static int _watchdogRestartCount;
-    private const int MaxWatchdogRestarts = 5;
-
-    #region 日志
-
-    private static void Log(string message)
-    {
-        try
-        {
-            var line = $"[{DateTime.Now:HH:mm:ss.fff}] {message}{Environment.NewLine}";
-            File.AppendAllText(LogFile, line, Encoding.UTF8);
-        }
-        catch
-        {
-            // 日志写入失败不影响功能
-        }
-    }
-
-    #endregion
 
     #region 主进程端 API
 
@@ -56,24 +39,15 @@ public static class WatchdogHelper
     {
         try
         {
-            Log("=== 主进程：准备启动守护进程 ===");
-
             // 确保只有一个守护进程在运行
             StopWatchdog();
 
             // 写入初始心跳
             WriteHeartbeat();
-            Log($"主进程 PID={Environment.ProcessId}, 心跳文件已写入");
 
-            // 启动守护子进程（使用 CREATE_NEW_PROCESS_GROUP 防止被 taskkill 连带杀死）
+            // 启动守护子进程
             var exePath = Environment.ProcessPath;
-            if (string.IsNullOrEmpty(exePath))
-            {
-                Log("错误：无法获取可执行文件路径");
-                return;
-            }
-
-            Log($"守护进程启动路径: {exePath}");
+            if (string.IsNullOrEmpty(exePath)) return;
 
             var psi = new ProcessStartInfo
             {
@@ -86,13 +60,7 @@ public static class WatchdogHelper
             };
 
             _watchdogProcess = Process.Start(psi);
-            if (_watchdogProcess == null)
-            {
-                Log("错误：Process.Start 返回 null");
-                return;
-            }
-
-            Log($"守护进程已启动, PID={_watchdogProcess.Id}");
+            if (_watchdogProcess == null) return;
 
             // 启动心跳定时器（同时负责反向心跳检查）
             _heartbeatTimer = new System.Windows.Forms.Timer { Interval = HeartbeatIntervalMs };
@@ -102,12 +70,10 @@ public static class WatchdogHelper
                 CheckWatchdogAlive();
             };
             _heartbeatTimer.Start();
-
-            Log("心跳定时器已启动");
         }
-        catch (Exception ex)
+        catch
         {
-            Log($"启动守护进程失败: {ex.Message}");
+            // 守护进程启动失败不应影响主程序运行
         }
     }
 
@@ -118,8 +84,6 @@ public static class WatchdogHelper
     {
         try
         {
-            Log("主进程：停止守护进程");
-
             _heartbeatTimer?.Stop();
             _heartbeatTimer?.Dispose();
             _heartbeatTimer = null;
@@ -128,13 +92,12 @@ public static class WatchdogHelper
             {
                 _watchdogProcess.Kill(entireProcessTree: false);
                 _watchdogProcess.Dispose();
-                Log("守护进程已终止");
             }
             _watchdogProcess = null;
         }
-        catch (Exception ex)
+        catch
         {
-            Log($"停止守护进程失败: {ex.Message}");
+            // ignored
         }
     }
 
@@ -145,7 +108,6 @@ public static class WatchdogHelper
     {
         lock (_lock)
         {
-            // 移除已存在的记录（避免重复）
             _snappedWindows.RemoveAll(w => w.Handle == hWnd.ToInt64());
             _snappedWindows.Add(new SnappedWindowInfo
             {
@@ -158,20 +120,6 @@ public static class WatchdogHelper
                 ProcessName = processName
             });
             WriteSnapState();
-            Log($"记录吸附窗口: hWnd={hWnd}, 位置=({originalRect.Left},{originalRect.Top}), 标题={title}");
-        }
-    }
-
-    /// <summary>
-    /// 记录窗口已恢复（从状态文件中移除）
-    /// </summary>
-    public static void RecordWindowRestored(IntPtr hWnd)
-    {
-        lock (_lock)
-        {
-            _snappedWindows.RemoveAll(w => w.Handle == hWnd.ToInt64());
-            WriteSnapState();
-            Log($"记录恢复窗口: hWnd={hWnd}");
         }
     }
 
@@ -184,7 +132,6 @@ public static class WatchdogHelper
         {
             _snappedWindows.Clear();
             WriteSnapState();
-            Log("清空所有吸附记录");
         }
     }
 
@@ -193,7 +140,6 @@ public static class WatchdogHelper
     /// </summary>
     public static void CleanupFiles()
     {
-        Log("清理状态文件");
         TryDeleteFile(HeartbeatFile);
         TryDeleteFile(SnapStateFile);
     }
@@ -207,8 +153,6 @@ public static class WatchdogHelper
     /// </summary>
     public static void RunWatchdog()
     {
-        Log("=== 守护进程已启动 ===");
-
         while (true)
         {
             Thread.Sleep(WatchdogCheckIntervalSeconds * 1000);
@@ -218,16 +162,9 @@ public static class WatchdogHelper
                 // 检查心跳文件是否存在
                 if (!File.Exists(HeartbeatFile))
                 {
-                    Log("心跳文件不存在，检查是否有需要恢复的窗口");
-                    // 只有在有吸附状态时才恢复
+                    // 有吸附状态时才恢复
                     if (File.Exists(SnapStateFile))
-                    {
                         RestoreAndExit();
-                    }
-                    else
-                    {
-                        Log("无吸附状态，守护进程退出");
-                    }
                     return;
                 }
 
@@ -236,7 +173,6 @@ public static class WatchdogHelper
                 var elapsed = DateTime.UtcNow - lastWriteTime;
                 if (elapsed.TotalSeconds > HeartbeatTimeoutSeconds)
                 {
-                    Log($"心跳过期 ({elapsed.TotalSeconds:F1}s > {HeartbeatTimeoutSeconds}s)，主进程可能已死亡");
                     RestoreAndExit();
                     return;
                 }
@@ -245,25 +181,21 @@ public static class WatchdogHelper
                 var pidText = File.ReadAllText(HeartbeatFile, Encoding.UTF8).Trim();
                 if (int.TryParse(pidText, out var pid))
                 {
-                    var isAlive = IsProcessAlive(pid);
-                    if (!isAlive)
+                    if (!IsProcessAlive(pid))
                     {
-                        Log($"主进程 PID={pid} 已死亡，准备恢复窗口");
                         RestoreAndExit();
                         return;
                     }
-                    Log($"守护进程：主进程 PID={pid} 存活，心跳正常");
                 }
                 else
                 {
-                    Log($"PID 无法解析: '{pidText}'，视为异常");
                     RestoreAndExit();
                     return;
                 }
             }
-            catch (Exception ex)
+            catch
             {
-                Log($"检查过程中出错: {ex.Message}");
+                // 检查过程中出错，继续等待
             }
         }
     }
@@ -272,70 +204,43 @@ public static class WatchdogHelper
     {
         try
         {
-            Log("=== 开始恢复窗口 ===");
-            // 读取吸附状态
-            if (!File.Exists(SnapStateFile))
-            {
-                Log("吸附状态文件不存在，无需恢复");
-                return;
-            }
+            if (!File.Exists(SnapStateFile)) return;
 
             var json = File.ReadAllText(SnapStateFile, Encoding.UTF8);
-            Log($"吸附状态 JSON: {json}");
+            var state = JsonSerializer.Deserialize<SnappedWindowData>(json,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
-            var state = JsonSerializer.Deserialize<SnappedWindowData>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-
-            if (state?.SnappedWindows == null || state.SnappedWindows.Count == 0)
-            {
-                Log("吸附状态为空，无需恢复");
-                return;
-            }
-
-            Log($"需要恢复 {state.SnappedWindows.Count} 个窗口");
+            if (state?.SnappedWindows == null || state.SnappedWindows.Count == 0) return;
 
             foreach (var window in state.SnappedWindows)
             {
                 try
                 {
                     var hWnd = new IntPtr(window.Handle);
-                    Log($"恢复窗口: hWnd={hWnd}, 标题={window.Title}, 进程={window.ProcessName}");
 
-                    // 检查窗口是否还存在（通过检查窗口矩形是否有效）
                     if (!User32.GetWindowRect(hWnd, out _))
-                    {
-                        Log($"窗口 hWnd={hWnd} 不存在，跳过");
                         continue;
-                    }
 
-                    // 先显示窗口（处理 SW_HIDE 的情况）
                     User32.ShowWindow(hWnd, User32.SW_SHOW);
-
-                    // 恢复窗口到原始位置
                     User32.SetWindowPos(hWnd, User32.HWND_TOP,
                         window.OriginalX, window.OriginalY,
                         window.Width, window.Height,
                         User32.SWP_NOZORDER | User32.SWP_NOACTIVATE);
-
-                    Log($"窗口 hWnd={hWnd} 已恢复到 ({window.OriginalX},{window.OriginalY})");
                 }
-                catch (Exception ex)
+                catch
                 {
-                    Log($"恢复单个窗口失败: {ex.Message}");
+                    // 单个窗口恢复失败不影响其他窗口
                 }
             }
-
-            Log("=== 窗口恢复完成 ===");
         }
-        catch (Exception ex)
+        catch
         {
-            Log($"恢复过程中出错: {ex.Message}");
+            // 恢复过程中出错
         }
         finally
         {
-            // 清理文件
             TryDeleteFile(SnapStateFile);
             TryDeleteFile(HeartbeatFile);
-            Log("守护进程：文件已清理，退出");
         }
     }
 
@@ -350,7 +255,6 @@ public static class WatchdogHelper
     {
         try
         {
-            // 如果没有记录的守护进程，无需检查
             if (_watchdogProcess == null) return;
 
             // 守护进程还活着，重置重启计数
@@ -360,19 +264,11 @@ public static class WatchdogHelper
                 return;
             }
 
-            // 守护进程已死亡
-            Log($"守护进程已死亡 (PID={_watchdogProcess.Id})，准备重启");
-
-            if (_watchdogRestartCount >= MaxWatchdogRestarts)
-            {
-                Log($"守护进程重启次数已达上限 ({MaxWatchdogRestarts})，不再重启");
-                return;
-            }
+            // 守护进程已死亡，尝试重启
+            if (_watchdogRestartCount >= MaxWatchdogRestarts) return;
 
             _watchdogRestartCount++;
-            Log($"第 {_watchdogRestartCount} 次重启守护进程");
 
-            // 重新启动守护进程
             _watchdogProcess.Dispose();
             _watchdogProcess = null;
 
@@ -389,11 +285,10 @@ public static class WatchdogHelper
                 RedirectStandardError = true
             };
             _watchdogProcess = Process.Start(psi);
-            Log($"守护进程已重启, 新 PID={_watchdogProcess?.Id}");
         }
-        catch (Exception ex)
+        catch
         {
-            Log($"检查守护进程状态失败: {ex.Message}");
+            // 检查守护进程状态失败不影响主程序
         }
     }
 
@@ -433,7 +328,6 @@ public static class WatchdogHelper
         }
         catch
         {
-            // 进程不存在
             return false;
         }
     }

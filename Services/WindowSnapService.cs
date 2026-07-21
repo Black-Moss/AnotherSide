@@ -164,12 +164,10 @@ public class WindowSnapService
                 if (_trackedWindow != IntPtr.Zero && User32.GetWindowRect(_trackedWindow, out var rect))
                 {
                     _trackedWindowStartRect = rect;
-                    OnStatusChanged?.Invoke($"[调试] 鼠标按下: 窗口={_trackedWindow}, 位置=({rect.Left},{rect.Top})");
                 }
                 break;
             }
             case false when _isMouseDown:
-                OnStatusChanged?.Invoke("[调试] 鼠标松开");
                 HandleMouseRelease();
                 _isDragging = false;
                 _trackedWindow = IntPtr.Zero;
@@ -192,7 +190,6 @@ public class WindowSnapService
             if (hasMoved && !_isDragging)
             {
                 _isDragging = true;
-                OnStatusChanged?.Invoke($"[调试] 开始拖拽: 位置变化=({currentRect.Left},{currentRect.Top})");
             }
         }
 
@@ -204,20 +201,13 @@ public class WindowSnapService
 
         // 检查窗口是否被过滤器允许（白名单/黑名单）
         if (!WindowTracker.IsWindowAllowed(_trackedWindow, _settings.Filter))
-        {
-            OnStatusChanged?.Invoke($"[调试] 窗口被过滤: {windowInfo.Title}");
             return;
-        }
 
         var nearEdge = WindowTracker.GetNearEdge(_trackedWindow, _settings.Base.SnapDistance);
-        OnStatusChanged?.Invoke($"[调试] 边缘检测: {nearEdge}, 窗口位置=({windowInfo.Left},{windowInfo.Top}), 吸附距离={_settings.Base.SnapDistance}");
 
         // 过滤未启用的边缘
         if (nearEdge.HasValue && !_settings.IsEdgeEnabled(nearEdge.Value))
-        {
-            OnStatusChanged?.Invoke($"[调试] 边缘 {nearEdge.Value} 未启用");
             nearEdge = null;
-        }
 
         if (nearEdge.HasValue)
         {
@@ -247,7 +237,6 @@ public class WindowSnapService
         if (_trackedWindow == IntPtr.Zero) return;
 
         var hasState = _windowStates.TryGetValue(_trackedWindow, out var state);
-        OnStatusChanged?.Invoke($"[调试] 松开: 拖拽={_isDragging}, 有状态={hasState}, 状态={state?.SnapState}");
 
         OnEdgeStateChanged?.Invoke(
             hasState ? state!.Info : new WindowInfo { Handle = _trackedWindow },
@@ -256,7 +245,6 @@ public class WindowSnapService
         if (_isDragging && hasState && state!.SnapState == WindowSnapState.NearEdge)
         {
             var nearEdge = WindowTracker.GetNearEdge(_trackedWindow, _settings.Base.SnapDistance);
-            OnStatusChanged?.Invoke($"[调试] 准备吸附: 边缘={nearEdge}");
             if (nearEdge.HasValue)
             {
                 state.SnappedEdge = nearEdge.Value;

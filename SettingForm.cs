@@ -178,6 +178,7 @@ public partial class SettingForm : Form
         FormBorderStyle = FormBorderStyle.Sizable;
         MinimizeBox = true;
         MaximizeBox = false;
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
         var mainPanel = new TableLayoutPanel
         {
@@ -1297,7 +1298,7 @@ public partial class SettingForm : Form
 
         _notifyIcon = new NotifyIcon
         {
-            Icon = SystemIcons.Application,
+            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath),
             Text = loc.GetString("app_title"),
             Visible = true,
             ContextMenuStrip = _contextMenu

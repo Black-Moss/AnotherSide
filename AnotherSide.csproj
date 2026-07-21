@@ -8,6 +8,8 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Company>Black_Moss</Company>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <AssemblyVersion>1.0.0</AssemblyVersion>
+        <ApplicationIcon>AnotherSide.ico</ApplicationIcon>
     </PropertyGroup>
 
     <ItemGroup>
