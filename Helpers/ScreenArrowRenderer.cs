@@ -16,8 +16,14 @@ public class ScreenArrowRenderer : IDisposable
     private EdgeType _lastEdge;
     private IntPtr _lastWindow;
 
+    public void Dispose()
+    {
+        _arrowForm?.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
     /// <summary>
-    /// 加载箭头设置，根据模式加载图片
+    ///     加载箭头设置，根据模式加载图片
     /// </summary>
     public static void LoadSettings(ArrowSettings settings)
     {
@@ -45,12 +51,13 @@ public class ScreenArrowRenderer : IDisposable
                     if (File.Exists(dirPath))
                         _directionArrows[dir] = LoadAndScale(dirPath, settings.ImageSize);
                 }
+
                 break;
         }
     }
 
     /// <summary>
-    /// 向后兼容：加载单张箭头图片
+    ///     向后兼容：加载单张箭头图片
     /// </summary>
     public static void LoadArrowImage(string path)
     {
@@ -66,7 +73,7 @@ public class ScreenArrowRenderer : IDisposable
             return;
 
         // 根据模式获取对应图片
-        Bitmap? arrowImage = _currentSettings.ImageMode switch
+        var arrowImage = _currentSettings.ImageMode switch
         {
             "single" => _originalArrow,
             "per_direction" => GetDirectionImage(edge),
@@ -92,7 +99,9 @@ public class ScreenArrowRenderer : IDisposable
         Hide();
 
         // 单张模式需要旋转，独立方向模式不需要旋转
-        _arrowForm = new ArrowForm(arrowImage, _currentSettings.ImageMode == "single" ? angle : 0);
+        _arrowForm = new ArrowForm(arrowImage, _currentSettings.ImageMode == "single" 
+            ? angle
+            : 0);
         _arrowForm.Location = pos;
         _arrowForm.Show();
 
@@ -116,7 +125,7 @@ public class ScreenArrowRenderer : IDisposable
     }
 
     /// <summary>
-    /// 获取指定方向的独立图片
+    ///     获取指定方向的独立图片
     /// </summary>
     private static Bitmap? GetDirectionImage(EdgeType edge)
     {
@@ -133,19 +142,23 @@ public class ScreenArrowRenderer : IDisposable
             _ => ""
         };
         // 为空时即不需要箭头：未配置的方向不显示
-        return key != "" && _directionArrows.TryGetValue(key, out var bmp) ? bmp : null;
+        return key != "" && _directionArrows.TryGetValue(key, out var bmp)
+            ? bmp
+            : null;
     }
 
     /// <summary>
-    /// 解析图片路径：绝对路径直接返回，相对路径基于 AppContext.BaseDirectory
+    ///     解析图片路径：绝对路径直接返回，相对路径基于 AppContext.BaseDirectory
     /// </summary>
     private static string ResolveImagePath(string path)
     {
-        return Path.IsPathRooted(path) ? path : Path.Combine(AppContext.BaseDirectory, path);
+        return Path.IsPathRooted(path)
+            ? path
+            : Path.Combine(AppContext.BaseDirectory, path);
     }
 
     /// <summary>
-    /// 加载并缩放图片
+    ///     加载并缩放图片
     /// </summary>
     private static Bitmap LoadAndScale(string path, int targetSize)
     {
@@ -162,7 +175,8 @@ public class ScreenArrowRenderer : IDisposable
         return scaled;
     }
 
-    private static (Point pos, int angle) CalculateArrowTransform(Rectangle windowRect, Rectangle screenBounds, EdgeType edge)
+    private static (Point pos, int angle) CalculateArrowTransform(Rectangle windowRect, Rectangle screenBounds,
+        EdgeType edge)
     {
         var arrowSize = _originalArrow?.Width ?? _currentSettings?.ImageSize ?? 64;
         var halfSize = arrowSize / 2;
@@ -200,19 +214,11 @@ public class ScreenArrowRenderer : IDisposable
 
         return (new Point(x, y), angle);
     }
-
-    public void Dispose()
-    {
-        _arrowForm?.Dispose();
-        GC.SuppressFinalize(this);
-    }
 }
 
 // 箭头窗口 - 使用 UpdateLayeredWindow 实现像素级透明
 public partial class ArrowForm : Form
 {
-    protected override bool ShowWithoutActivation => true;
-
     private const uint ULW_ALPHA = 0x00000002;
     private const byte AC_SRC_ALPHA = 0x01;
     private const byte AC_SRC_OVER = 0x00;
@@ -221,7 +227,9 @@ public partial class ArrowForm : Form
     public ArrowForm(Bitmap originalArrow, int angle)
     {
         // 旋转图片（保持32位ARGB格式）
-        _rotatedImage = angle != 0 ? RotateImage(originalArrow, angle) : new Bitmap(originalArrow);
+        _rotatedImage = angle != 0
+            ? RotateImage(originalArrow, angle)
+            : new Bitmap(originalArrow);
 
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
@@ -232,12 +240,14 @@ public partial class ArrowForm : Form
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true);
     }
 
+    protected override bool ShowWithoutActivation => true;
+
     protected override CreateParams CreateParams
     {
         get
         {
             var cp = base.CreateParams;
-            cp.ExStyle |= 0x80000;  // WS_EX_LAYERED
+            cp.ExStyle |= 0x80000; // WS_EX_LAYERED
             cp.ExStyle |= 0x08000000; // WS_EX_NOACTIVATE - 不激活窗口
             cp.ExStyle |= 0x20; // WS_EX_TRANSPARENT
             return cp;
@@ -332,10 +342,18 @@ public partial class ArrowForm : Form
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct POINT { public int X; public int Y; }
+    private struct POINT
+    {
+        public int X;
+        public int Y;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct SIZE { public int cx; public int cy; }
+    private struct SIZE
+    {
+        public int cx;
+        public int cy;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct BLENDFUNCTION

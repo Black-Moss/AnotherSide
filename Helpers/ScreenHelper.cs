@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using AnotherSide.Models;
 using AnotherSide.Native;
 
@@ -14,7 +15,7 @@ public static class ScreenHelper
         var monitorInfo = new NativeMethods.MONITORINFO();
         monitorInfo.cbSize = (uint)Marshal.SizeOf(monitorInfo);
 
-        if (!NativeMethods.GetMonitorInfoW(monitor, ref monitorInfo)) return Screen.PrimaryScreen;
+        if (!NativeMethods.GetMonitorInfoW(monitor, ref monitorInfo)) return Screen.PrimaryScreen!;
         var rect = monitorInfo.rcMonitor;
         return Screen.FromRectangle(new Rectangle(rect.Left, rect.Top, rect.Width, rect.Height));
     }
@@ -23,14 +24,14 @@ public static class ScreenHelper
     public static Rectangle GetWorkingArea(IntPtr hWnd)
     {
         var screen = GetScreen(hWnd);
-        return screen?.WorkingArea ?? Screen.PrimaryScreen.WorkingArea;
+        return screen?.WorkingArea ?? Screen.PrimaryScreen!.WorkingArea;
     }
 
     // 获取屏幕边界
     public static Rectangle GetScreenBounds(IntPtr hWnd)
     {
         var screen = GetScreen(hWnd);
-        return screen?.Bounds ?? Screen.PrimaryScreen.Bounds;
+        return screen?.Bounds ?? Screen.PrimaryScreen!.Bounds;
     }
 
     // 获取任务栏位置
@@ -64,8 +65,8 @@ public static class ScreenHelper
     }
 
     /// <summary>
-    /// 检测指定窗口是否处于全屏状态（最大化 或 覆盖整个屏幕）
-    /// 排除桌面窗口和任务栏
+    ///     检测指定窗口是否处于全屏状态（最大化 或 覆盖整个屏幕）
+    ///     排除桌面窗口和任务栏
     /// </summary>
     public static bool IsWindowFullscreen(IntPtr hWnd)
     {
@@ -87,13 +88,13 @@ public static class ScreenHelper
     }
 
     /// <summary>
-    /// 检测指定窗口是否是桌面窗口
+    ///     检测指定窗口是否是桌面窗口
     /// </summary>
     private static bool IsDesktopWindow(IntPtr hWnd)
     {
         // 检查窗口类名（桌面窗口的类名是 "WorkerW" 或 "Progman"）
-        var className = new System.Text.StringBuilder(256);
-        User32.GetClassName(hWnd, className, 256);
+        var className = new StringBuilder(256);
+        _ = User32.GetClassName(hWnd, className, 256);
         var name = className.ToString();
         return name is "WorkerW" or "Progman" or "Shell_TrayWnd";
     }

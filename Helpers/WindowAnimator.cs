@@ -1,59 +1,56 @@
 using System.Diagnostics;
 using AnotherSide.Native;
+using Timer = System.Windows.Forms.Timer;
 
 namespace AnotherSide.Helpers;
 
 /// <summary>
-/// 窗口平滑移动动画器（支持多窗口并发动画）
-/// 每个窗口句柄对应独立的动画状态，可同时处理多个窗口
+///     窗口平滑移动动画器（支持多窗口并发动画）
+///     每个窗口句柄对应独立的动画状态，可同时处理多个窗口
 /// </summary>
 public class WindowAnimator : IDisposable
 {
-    private class AnimationState
-    {
-        public IntPtr Handle;
-        public int StartX, StartY, StartWidth, StartHeight;
-        public int EndX, EndY, EndWidth, EndHeight;
-        public int DurationMs;
-        public Action? OnComplete;
-    }
-
-    private readonly System.Windows.Forms.Timer _timer;
     private readonly Dictionary<IntPtr, AnimationState> _animations = new();
     private readonly Stopwatch _stopwatch = new();
-    private DateTime _lastTickTime;
+
+    private readonly Timer _timer;
 
     public WindowAnimator()
     {
-        _timer = new System.Windows.Forms.Timer();
+        _timer = new Timer();
         _timer.Interval = 16; // ~60fps
         _timer.Tick += OnTick;
     }
 
     /// <summary>
-    /// 是否有动画正在播放
+    ///     是否有动画正在播放
     /// </summary>
     public bool IsAnimating => _animations.Count > 0;
 
+    public void Dispose()
+    {
+        _timer?.Stop();
+        _timer?.Dispose();
+        _animations.Clear();
+        _stopwatch.Stop();
+        GC.SuppressFinalize(this);
+    }
+
     /// <summary>
-    /// 开始动画（自动获取起始位置）
+    ///     开始动画（自动获取起始位置）
     /// </summary>
     public void Animate(IntPtr hWnd, int targetX, int targetY, int targetWidth, int targetHeight,
         int durationMs = 200, Action? onComplete = null)
     {
         if (User32.GetWindowRect(hWnd, out var rect))
-        {
             Animate(hWnd, rect.Left, rect.Top, rect.Width, rect.Height,
                 targetX, targetY, targetWidth, targetHeight, durationMs, onComplete);
-        }
         else
-        {
             onComplete?.Invoke();
-        }
     }
 
     /// <summary>
-    /// 开始动画（指定起始位置）
+    ///     开始动画（指定起始位置）
     /// </summary>
     public void Animate(IntPtr hWnd,
         int startX, int startY, int startWidth, int startHeight,
@@ -63,7 +60,6 @@ public class WindowAnimator : IDisposable
         // 如果该窗口已有动画，直接覆盖
         _animations[hWnd] = new AnimationState
         {
-            Handle = hWnd,
             StartX = startX, StartY = startY,
             StartWidth = startWidth, StartHeight = startHeight,
             EndX = targetX, EndY = targetY,
@@ -72,25 +68,20 @@ public class WindowAnimator : IDisposable
             OnComplete = onComplete
         };
 
-        if (!_timer.Enabled)
-        {
-            _lastTickTime = DateTime.UtcNow;
-            _stopwatch.Restart();
-            _timer.Start();
-        }
+        if (_timer.Enabled) return;
+        _stopwatch.Restart();
+        _timer.Start();
     }
 
     /// <summary>
-    /// 停止指定窗口的动画
+    ///     停止指定窗口的动画
     /// </summary>
     public void StopAnimation(IntPtr hWnd)
     {
         _animations.Remove(hWnd);
-        if (_animations.Count == 0)
-        {
-            _timer.Stop();
-            _stopwatch.Stop();
-        }
+        if (_animations.Count != 0) return;
+        _timer.Stop();
+        _stopwatch.Stop();
     }
 
     private void OnTick(object? sender, EventArgs e)
@@ -138,16 +129,13 @@ public class WindowAnimator : IDisposable
             _timer.Stop();
             _stopwatch.Stop();
         }
-
-        _lastTickTime = now;
     }
 
-    public void Dispose()
+    private class AnimationState
     {
-        _timer?.Stop();
-        _timer?.Dispose();
-        _animations.Clear();
-        _stopwatch.Stop();
-        GC.SuppressFinalize(this);
+        public int DurationMs;
+        public int EndX, EndY, EndWidth, EndHeight;
+        public Action? OnComplete;
+        public int StartX, StartY, StartWidth, StartHeight;
     }
 }

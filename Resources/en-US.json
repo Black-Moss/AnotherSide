@@ -5,16 +5,13 @@
   "desc": "Drag window to screen edge to snap and hide.\nMouse near edge to pop out.",
   "settings": "Settings",
   "about": "About",
-  
   "ok": "OK",
   "cancel": "Cancel",
   "apply": "Apply",
   "close": "Close",
   "save": "Save",
   "load": "Load",
-  
   "language": "Language",
-  
   "basic_settings": "Basic Settings",
   "snap_distance": "Snap Distance",
   "snap_distance_desc": "How close to edge before snapping (pixels)",
@@ -26,14 +23,12 @@
   "snap_tolerance_px_desc": "How far outside window before snap-back (pixels)",
   "snap_tolerance_ms": "Popup Tolerance",
   "snap_tolerance_ms_desc": "Time after popup before snap-back can trigger (ms)",
-  
   "features": "Features",
   "auto_start": "Auto Start (Boot)",
   "auto_monitor_on_start": "Auto Monitor on Start",
   "hide_settings_on_start": "Hide Settings on Start",
   "show_arrow": "Show Arrow Indicator",
   "restore_on_exit": "Restore on Exit",
-  
   "enabled_edges": "Enabled Edges",
   "edge_left": "Left",
   "edge_right": "Right",
@@ -43,12 +38,10 @@
   "edge_top_right": "Top Right",
   "edge_bottom_left": "Bottom Left",
   "edge_bottom_right": "Bottom Right",
-  
   "start_monitoring": "Start Monitoring",
   "stop_monitoring": "Stop Monitoring",
   "record_layout": "Record Layout",
   "restore_layout": "Restore Layout",
-  
   "ready": "Ready",
   "monitoring_started": "Monitoring started",
   "monitoring_stopped": "Monitoring stopped",
@@ -59,10 +52,8 @@
   "window_snapped_back": "Window snapped back",
   "process_window_failed": "Failed to process window: {0}",
   "debug_popup_triggered": "[Debug] Popup triggered: cursor({0},{1}) edge({2}) range({3}-{4})",
-  
   "show_settings": "Show Settings",
   "exit": "Exit",
-  
   "display_params": "Display",
   "animation_duration": "Animation Duration",
   "animation_duration_desc": "Duration of window popup/snap-back animation",
@@ -99,5 +90,10 @@
   "reset_done": "Settings reset to default",
   "show_reset_warnings": "Show warning before reset",
   "pixels": "pixels",
-  "milliseconds": "ms"
+  "milliseconds": "ms",
+  "arrow_hint_single": "Only one right-facing image needed, the program will auto-rotate for other directions",
+  "arrow_hint_per_direction": "Fully customizable per direction, leave blank to hide arrow for that direction",
+  "arrow_hint_none": "No arrow indicator",
+  "image_file_filter": "Image files|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*",
+  "select_arrow_image": "Select Arrow Image"
 }

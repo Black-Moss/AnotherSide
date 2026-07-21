@@ -3,13 +3,13 @@ using AnotherSide.Native;
 namespace AnotherSide.Helpers;
 
 /// <summary>
-/// 焦点管理工具类
-/// 组合使用 AttachThreadInput + keybd_event 确保焦点切换可靠
+///     焦点管理工具类
+///     组合使用 AttachThreadInput + keybd_event 确保焦点切换可靠
 /// </summary>
 public static class FocusHelper
 {
     /// <summary>
-    /// 将指定窗口带到前台并获取焦点
+    ///     将指定窗口带到前台并获取焦点
     /// </summary>
     public static void BringToFront(IntPtr hWnd)
     {

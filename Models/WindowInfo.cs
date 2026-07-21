@@ -110,10 +110,16 @@ public class SnapSettings
     public CustomSettings Custom { get; set; } = new();
 
     /// <summary>获取指定边缘是否启用</summary>
-    public bool IsEdgeEnabled(EdgeType edge) => Edges.IsEdgeEnabled(edge);
+    public bool IsEdgeEnabled(EdgeType edge)
+    {
+        return Edges.IsEdgeEnabled(edge);
+    }
 
     /// <summary>设置指定边缘的启用状态</summary>
-    public void SetEdgeEnabled(EdgeType edge, bool enabled) => Edges.SetEdgeEnabled(edge, enabled);
+    public void SetEdgeEnabled(EdgeType edge, bool enabled)
+    {
+        Edges.SetEdgeEnabled(edge, enabled);
+    }
 }
 
 /// <summary>基本设置</summary>

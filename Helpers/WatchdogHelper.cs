@@ -2,38 +2,42 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using AnotherSide.Native;
+using Timer = System.Windows.Forms.Timer;
 
 namespace AnotherSide.Helpers;
 
 /// <summary>
-/// 守护进程辅助类 - 确保主程序异常退出时能恢复被吸附的窗口
-/// 使用方式：同一个 .exe 通过命令行参数 --watchdog 区分角色
+///     守护进程辅助类 - 确保主程序异常退出时能恢复被吸附的窗口
+///     使用方式：同一个 .exe 通过命令行参数 --watchdog 区分角色
 /// </summary>
 public static class WatchdogHelper
 {
+    // 心跳超时阈值（秒）：超过此时间未更新心跳视为进程已死
+    private const int HeartbeatTimeoutSeconds = 10;
+
+    // 守护进程检查间隔（秒）
+    private const int WatchdogCheckIntervalSeconds = 3;
+
+    // 主进程心跳更新间隔（毫秒）
+    private const int HeartbeatIntervalMs = 2000;
+
+    // 守护进程最大重启次数（防止无限循环）
+    private const int MaxWatchdogRestarts = 5;
     private static readonly string TempDir = Path.GetTempPath();
     private static readonly string HeartbeatFile = Path.Combine(TempDir, "anotherside_heartbeat.txt");
     private static readonly string SnapStateFile = Path.Combine(TempDir, "anotherside_snap_state.json");
 
-    // 心跳超时阈值（秒）：超过此时间未更新心跳视为进程已死
-    private const int HeartbeatTimeoutSeconds = 10;
-    // 守护进程检查间隔（秒）
-    private const int WatchdogCheckIntervalSeconds = 3;
-    // 主进程心跳更新间隔（毫秒）
-    private const int HeartbeatIntervalMs = 2000;
-    // 守护进程最大重启次数（防止无限循环）
-    private const int MaxWatchdogRestarts = 5;
-
     private static Process? _watchdogProcess;
-    private static System.Windows.Forms.Timer? _heartbeatTimer;
-    private static readonly List<SnappedWindowInfo> _snappedWindows = new();
-    private static readonly object _lock = new();
+    private static Timer? _heartbeatTimer;
+    private static readonly List<SnappedWindowInfo> _snappedWindows = [];
+    private static readonly Lock _lock = new();
     private static int _watchdogRestartCount;
 
-    #region 主进程端 API
+    private static readonly JsonSerializerOptions _serializeOptions = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions _deserializeOptions = new() { PropertyNameCaseInsensitive = true };
 
     /// <summary>
-    /// 启动守护子进程
+    ///     启动守护子进程
     /// </summary>
     public static void StartWatchdog()
     {
@@ -63,7 +67,7 @@ public static class WatchdogHelper
             if (_watchdogProcess == null) return;
 
             // 启动心跳定时器（同时负责反向心跳检查）
-            _heartbeatTimer = new System.Windows.Forms.Timer { Interval = HeartbeatIntervalMs };
+            _heartbeatTimer = new Timer { Interval = HeartbeatIntervalMs };
             _heartbeatTimer.Tick += (_, _) =>
             {
                 WriteHeartbeat();
@@ -78,7 +82,7 @@ public static class WatchdogHelper
     }
 
     /// <summary>
-    /// 停止守护子进程并清理状态文件
+    ///     停止守护子进程并清理状态文件
     /// </summary>
     public static void StopWatchdog()
     {
@@ -88,11 +92,12 @@ public static class WatchdogHelper
             _heartbeatTimer?.Dispose();
             _heartbeatTimer = null;
 
-            if (_watchdogProcess != null && !_watchdogProcess.HasExited)
+            if (_watchdogProcess is { HasExited: false })
             {
-                _watchdogProcess.Kill(entireProcessTree: false);
+                _watchdogProcess.Kill(false);
                 _watchdogProcess.Dispose();
             }
+
             _watchdogProcess = null;
         }
         catch
@@ -102,7 +107,7 @@ public static class WatchdogHelper
     }
 
     /// <summary>
-    /// 记录窗口被吸附（写入状态文件供守护进程读取）
+    ///     记录窗口被吸附（写入状态文件供守护进程读取）
     /// </summary>
     public static void RecordSnappedWindow(IntPtr hWnd, RECT originalRect, string title, string processName)
     {
@@ -124,7 +129,7 @@ public static class WatchdogHelper
     }
 
     /// <summary>
-    /// 清空所有记录
+    ///     清空所有记录
     /// </summary>
     public static void ClearAllRecords()
     {
@@ -136,7 +141,7 @@ public static class WatchdogHelper
     }
 
     /// <summary>
-    /// 清理所有状态文件
+    ///     清理所有状态文件
     /// </summary>
     public static void CleanupFiles()
     {
@@ -144,12 +149,8 @@ public static class WatchdogHelper
         TryDeleteFile(SnapStateFile);
     }
 
-    #endregion
-
-    #region 守护进程端 API
-
     /// <summary>
-    /// 守护进程入口（在 --watchdog 模式下调用）
+    ///     守护进程入口（在 --watchdog 模式下调用）
     /// </summary>
     public static void RunWatchdog()
     {
@@ -181,17 +182,11 @@ public static class WatchdogHelper
                 var pidText = File.ReadAllText(HeartbeatFile, Encoding.UTF8).Trim();
                 if (int.TryParse(pidText, out var pid))
                 {
-                    if (!IsProcessAlive(pid))
-                    {
-                        RestoreAndExit();
-                        return;
-                    }
+                    if (IsProcessAlive(pid)) continue;
                 }
-                else
-                {
-                    RestoreAndExit();
-                    return;
-                }
+
+                RestoreAndExit();
+                return;
             }
             catch
             {
@@ -207,13 +202,11 @@ public static class WatchdogHelper
             if (!File.Exists(SnapStateFile)) return;
 
             var json = File.ReadAllText(SnapStateFile, Encoding.UTF8);
-            var state = JsonSerializer.Deserialize<SnappedWindowData>(json,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            var state = JsonSerializer.Deserialize<SnappedWindowData>(json, _deserializeOptions);
 
             if (state?.SnappedWindows == null || state.SnappedWindows.Count == 0) return;
 
             foreach (var window in state.SnappedWindows)
-            {
                 try
                 {
                     var hWnd = new IntPtr(window.Handle);
@@ -231,7 +224,6 @@ public static class WatchdogHelper
                 {
                     // 单个窗口恢复失败不影响其他窗口
                 }
-            }
         }
         catch
         {
@@ -244,12 +236,8 @@ public static class WatchdogHelper
         }
     }
 
-    #endregion
-
-    #region 内部辅助方法
-
     /// <summary>
-    /// 检查守护进程是否存活，如果死亡则重启
+    ///     检查守护进程是否存活，如果死亡则重启
     /// </summary>
     private static void CheckWatchdogAlive()
     {
@@ -309,8 +297,7 @@ public static class WatchdogHelper
         try
         {
             var state = new SnappedWindowData { SnappedWindows = new List<SnappedWindowInfo>(_snappedWindows) };
-            var options = new JsonSerializerOptions { WriteIndented = true };
-            var json = JsonSerializer.Serialize(state, options);
+            var json = JsonSerializer.Serialize(state, _serializeOptions);
             File.WriteAllText(SnapStateFile, json, Encoding.UTF8);
         }
         catch
@@ -344,14 +331,10 @@ public static class WatchdogHelper
             // ignored
         }
     }
-
-    #endregion
 }
 
-#region 数据模型
-
 /// <summary>
-/// 被吸附窗口的信息（用于 JSON 序列化）
+///     被吸附窗口的信息（用于 JSON 序列化）
 /// </summary>
 public class SnappedWindowInfo
 {
@@ -365,11 +348,9 @@ public class SnappedWindowInfo
 }
 
 /// <summary>
-/// 吸附状态数据（用于 JSON 序列化）
+///     吸附状态数据（用于 JSON 序列化）
 /// </summary>
 public class SnappedWindowData
 {
-    public List<SnappedWindowInfo> SnappedWindows { get; set; } = new();
+    public List<SnappedWindowInfo> SnappedWindows { get; set; } = [];
 }
-
-#endregion

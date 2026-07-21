@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using AnotherSide.Helpers;
 using AnotherSide.Models;
@@ -6,10 +7,8 @@ using AnotherSide.Native;
 namespace AnotherSide.Services;
 
 // 窗口追踪器 - 负责获取和监控窗口状态
-public class WindowTracker
+public static class WindowTracker
 {
-    private readonly Dictionary<IntPtr, WindowInfo> _windowCache = new();
-
     // 获取所有可见窗口
     public static List<WindowInfo> GetAllWindows()
     {
@@ -95,44 +94,33 @@ public class WindowTracker
     }
 
     /// <summary>
-    /// 检查窗口是否被过滤器允许（标题过滤 + 应用过滤）
+    ///     检查窗口是否被过滤器允许（标题过滤 + 应用过滤）
     /// </summary>
     public static bool IsWindowAllowed(IntPtr hWnd, FilterSettings filter)
     {
-        if (filter == null) return true;
-
         // === 标题过滤 ===
         var length = User32.GetWindowTextLengthW(hWnd);
         var title = "";
         if (length > 0)
         {
             var titleBuilder = new StringBuilder(length + 1);
-            User32.GetWindowText(hWnd, titleBuilder, titleBuilder.Capacity);
+            _ = User32.GetWindowText(hWnd, titleBuilder, titleBuilder.Capacity);
             title = titleBuilder.ToString();
         }
 
         // 标题黑名单优先
         if (filter.TitleBlackList.Count > 0 && title.Length > 0)
-        {
-            foreach (var pattern in filter.TitleBlackList)
+            if (filter.TitleBlackList.Any(pattern => title.Contains(pattern, StringComparison.OrdinalIgnoreCase)))
             {
-                if (title.Contains(pattern, StringComparison.OrdinalIgnoreCase))
-                    return false;
+                return false;
             }
-        }
 
         // 标题白名单：非空则只允许匹配
         if (filter.TitleWhiteList.Count > 0)
         {
-            var titleMatch = false;
-            foreach (var pattern in filter.TitleWhiteList)
-            {
-                if (title.Contains(pattern, StringComparison.OrdinalIgnoreCase))
-                {
-                    titleMatch = true;
-                    break;
-                }
-            }
+            var titleMatch =
+                filter.TitleWhiteList.Any(pattern => title.Contains(pattern, StringComparison.OrdinalIgnoreCase));
+
             if (!titleMatch) return false;
         }
 
@@ -141,26 +129,17 @@ public class WindowTracker
 
         // 应用黑名单优先
         if (filter.AppBlackList.Count > 0 && exeName.Length > 0)
-        {
-            foreach (var pattern in filter.AppBlackList)
+            if (filter.AppBlackList.Any(pattern => exeName.Contains(pattern, StringComparison.OrdinalIgnoreCase)))
             {
-                if (exeName.Contains(pattern, StringComparison.OrdinalIgnoreCase))
-                    return false;
+                return false;
             }
-        }
 
         // 应用白名单：非空则只允许匹配
-        if (filter.AppWhiteList.Count > 0)
+        if (filter.AppWhiteList.Count <= 0) return true;
         {
-            var appMatch = false;
-            foreach (var pattern in filter.AppWhiteList)
-            {
-                if (exeName.Contains(pattern, StringComparison.OrdinalIgnoreCase))
-                {
-                    appMatch = true;
-                    break;
-                }
-            }
+            var appMatch =
+                filter.AppWhiteList.Any(pattern => exeName.Contains(pattern, StringComparison.OrdinalIgnoreCase));
+
             if (!appMatch) return false;
         }
 
@@ -168,7 +147,7 @@ public class WindowTracker
     }
 
     /// <summary>
-    /// 获取窗口所属进程的 .exe 名称
+    ///     获取窗口所属进程的 .exe 名称
     /// </summary>
     private static string GetProcessExeName(IntPtr hWnd)
     {
@@ -176,7 +155,7 @@ public class WindowTracker
         {
             User32.GetWindowThreadProcessId(hWnd, out var processId);
             if (processId == 0) return "";
-            var process = System.Diagnostics.Process.GetProcessById((int)processId);
+            var process = Process.GetProcessById((int)processId);
             var modulePath = process.MainModule?.FileName;
             if (string.IsNullOrEmpty(modulePath)) return "";
             return Path.GetFileName(modulePath); // 只取文件名，如 "notepad.exe"
@@ -214,32 +193,4 @@ public class WindowTracker
         return null;
     }
 
-    // 判断窗口是否在移动
-    public bool IsWindowMoving(IntPtr hWnd)
-    {
-        if (!_windowCache.TryGetValue(hWnd, out var oldInfo))
-        {
-            // 首次记录
-            var info = GetWindowInfo(hWnd);
-            if (info != null) _windowCache[hWnd] = info;
-            return false;
-        }
-
-        var newInfo = GetWindowInfo(hWnd);
-        if (newInfo == null)
-            return false;
-
-        var isMoving = oldInfo.Left != newInfo.Left || oldInfo.Top != newInfo.Top;
-
-        // 更新缓存
-        _windowCache[hWnd] = newInfo;
-
-        return isMoving;
-    }
-
-    // 清理缓存
-    public void ClearCache()
-    {
-        _windowCache.Clear();
-    }
 }

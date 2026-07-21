@@ -8,20 +8,24 @@
   A Windows desktop tool that snaps windows to screen edges, similar to QQ/WeChat's hide-to-edge feature.
 </p>
 
+<p align="center">
+  <a href="README_ZH.md">🇨🇳 中文文档</a>
+</p>
+
 ---
 
 ## Features
 
-| Feature | Description |
-|---------|-------------|
-| **Edge Snapping** | Drag windows to screen edges to snap them off-screen |
+| Feature                 | Description                                                          |
+|-------------------------|----------------------------------------------------------------------|
+| **Edge Snapping**       | Drag windows to screen edges to snap them off-screen                 |
 | **8-Direction Support** | Snap to any edge or corner (left, right, top, bottom, and 4 corners) |
-| **Smooth Animation** | Fluid slide-in/slide-out animations with adjustable speed |
-| **Arrow Indicator** | Visual arrow indicators appear when windows are near screen edges |
-| **System Tray** | Runs quietly in the system tray with quick access menu |
-| **Auto Start** | Optionally start with Windows |
-| **Watchdog Process** | Automatically restores hidden windows if the main process crashes |
-| **Bilingual UI** | English and Chinese language support |
+| **Smooth Animation**    | Fluid slide-in/slide-out animations with adjustable speed            |
+| **Arrow Indicator**     | Visual arrow indicators appear when windows are near screen edges    |
+| **System Tray**         | Runs quietly in the system tray with quick access menu               |
+| **Auto Start**          | Optionally start with Windows                                        |
+| **Watchdog Process**    | Automatically restores hidden windows if the main process crashes    |
+| **Bilingual UI**        | English and Chinese language support                                 |
 | **Highly Configurable** | Snap distance, animation speed, edge selection, tolerances, and more |
 
 ## Getting Started

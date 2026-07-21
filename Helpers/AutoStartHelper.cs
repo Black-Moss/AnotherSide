@@ -3,8 +3,8 @@ using Microsoft.Win32;
 namespace AnotherSide.Helpers;
 
 /// <summary>
-/// 开机自启动管理（通过 Windows 注册表实现）
-/// 使用 HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run
+///     开机自启动管理（通过 Windows 注册表实现）
+///     使用 HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run
 /// </summary>
 public static class AutoStartHelper
 {
@@ -12,7 +12,7 @@ public static class AutoStartHelper
     private const string AppName = "AnotherSide";
 
     /// <summary>
-    /// 获取当前自启动状态
+    ///     获取当前自启动状态
     /// </summary>
     public static bool IsAutoStartEnabled()
     {
@@ -28,7 +28,7 @@ public static class AutoStartHelper
     }
 
     /// <summary>
-    /// 设置开机自启动
+    ///     设置开机自启动
     /// </summary>
     /// <param name="enabled">是否启用</param>
     /// <returns>操作是否成功</returns>

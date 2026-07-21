@@ -5,9 +5,9 @@ namespace AnotherSide;
 
 internal static class Program
 {
+    public const string Version = "1.0.0";
     private static WindowSnapService? _snapService;
     private static SettingForm? _settingForm;
-    public const string Version = "1.0.0";
 
     [STAThread]
     private static void Main(string[] args)

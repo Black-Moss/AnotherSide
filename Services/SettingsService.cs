@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using AnotherSide.Models;
 
@@ -30,7 +31,7 @@ public static class SettingsService
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[SettingsService] Load failed: {ex.Message}");
+            Debug.WriteLine($"[SettingsService] Load failed: {ex.Message}");
         }
 
         return new SnapSettings();
@@ -47,11 +48,11 @@ public static class SettingsService
 
             var json = JsonSerializer.Serialize(settings, _options);
             File.WriteAllText(SettingsPath, json);
-            System.Diagnostics.Debug.WriteLine($"[SettingsService] Saved to: {SettingsPath}");
+            Debug.WriteLine($"[SettingsService] Saved to: {SettingsPath}");
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[SettingsService] Save failed: {ex.Message}\n{ex.StackTrace}");
+            Debug.WriteLine($"[SettingsService] Save failed: {ex.Message}\n{ex.StackTrace}");
         }
     }
 }

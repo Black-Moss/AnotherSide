@@ -5,16 +5,13 @@
   "desc": "将窗口拖拽到屏幕边缘即可吸附隐藏，\n鼠标靠近边缘自动弹出",
   "settings": "设置",
   "about": "关于",
-  
   "ok": "确定",
   "cancel": "取消",
   "apply": "应用",
   "close": "关闭",
   "save": "保存",
   "load": "加载",
-  
   "language": "语言",
-  
   "basic_settings": "基本设置",
   "snap_distance": "吸附距离",
   "snap_distance_desc": "窗口靠近边缘多少像素时触发吸附",
@@ -26,14 +23,12 @@
   "snap_tolerance_px_desc": "鼠标在窗口外多远内不触发缩回（像素）",
   "snap_tolerance_ms": "弹出宽限时间",
   "snap_tolerance_ms_desc": "弹出后多久内不触发缩回（毫秒）",
-  
   "features": "功能开关",
   "auto_start": "开机自启动",
   "auto_monitor_on_start": "启动时自动监控",
   "hide_settings_on_start": "启动时不显示设置窗口",
   "show_arrow": "显示箭头指示器",
   "restore_on_exit": "退出时恢复窗口",
-  
   "enabled_edges": "启用边缘",
   "edge_left": "左",
   "edge_right": "右",
@@ -43,12 +38,10 @@
   "edge_top_right": "右上",
   "edge_bottom_left": "左下",
   "edge_bottom_right": "右下",
-  
   "start_monitoring": "启动监控",
   "stop_monitoring": "停止监控",
   "record_layout": "记录布局",
   "restore_layout": "恢复布局",
-  
   "ready": "就绪",
   "monitoring_started": "监控已启动",
   "monitoring_stopped": "监控已停止",
@@ -59,10 +52,8 @@
   "window_snapped_back": "窗口已缩回",
   "process_window_failed": "处理窗口失败: {0}",
   "debug_popup_triggered": "[调试] 弹出触发: 鼠标({0},{1}) 边缘({2}) 范围({3}-{4})",
-  
   "show_settings": "显示设置",
   "exit": "退出",
-  
   "display_params": "显示参数",
   "animation_duration": "动画时长",
   "animation_duration_desc": "窗口弹出/缩回动画的持续时间",
@@ -99,5 +90,10 @@
   "reset_done": "已恢复默认设置",
   "show_reset_warnings": "恢复默认时显示警告",
   "pixels": "像素",
-  "milliseconds": "毫秒"
+  "milliseconds": "毫秒",
+  "arrow_hint_single": "只需一张朝右的图片，程序会自动旋转出对应样式",
+  "arrow_hint_per_direction": "各个方向完全自定义，如果不填即为不需要对应方向的箭头显示",
+  "arrow_hint_none": "不显示箭头",
+  "image_file_filter": "图片文件|*.png;*.jpg;*.jpeg;*.bmp;*.gif|所有文件|*.*",
+  "select_arrow_image": "选择箭头图片"
 }

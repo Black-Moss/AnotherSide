@@ -20,15 +20,19 @@ public partial class SettingForm : Form
     ];
 
     private readonly ScreenArrowRenderer _arrowRenderer;
+    private readonly Label[] _lblArrowDirImages = new Label[8];
     private readonly WindowSnapService _snapService;
+
+    // 8方向图片路径
+    private readonly TextBox[] _txtArrowDirImages = new TextBox[8];
     private Button _btnCancel, _btnOK, _btnApply;
     private Button _btnStart, _btnStop, _btnRecord, _btnRestore;
+    private readonly CheckBox _chkAutoMonitorOnStart;
     private CheckBox _chkAutoStart;
+    private readonly CheckBox _chkHideSettingsOnStart;
 
     // 边缘设置控件
     private CheckBox _chkLeft, _chkRight, _chkTop, _chkBottom;
-    private CheckBox _chkAutoMonitorOnStart;
-    private CheckBox _chkHideSettingsOnStart;
     private CheckBox _chkRestoreOnExit;
     private CheckBox _chkTopLeft, _chkTopRight, _chkBottomLeft, _chkBottomRight;
     private CheckBox _chkUseHide;
@@ -42,7 +46,6 @@ public partial class SettingForm : Form
     private ComboBox _languageCombo;
     private Label _lblAnimationDuration, _lblSnapBackCooldown, _lblUseHide;
     private Label _lblAppWhite, _lblAppBlack;
-    private readonly Label[] _lblArrowDirImages = new Label[8];
 
     private Label _lblArrowMode, _lblArrowSize, _lblArrowSinglePath;
     private Label _lblFilterHint;
@@ -60,20 +63,17 @@ public partial class SettingForm : Form
     private NumericUpDown _numCheckInterval;
     private NumericUpDown _numPopupThreshold;
     private NumericUpDown _numSnapBackCooldown;
-    private NumericUpDown _numSnapTolerancePx;
-    private NumericUpDown _numSnapToleranceMs;
 
     // 基本设置控件
     private NumericUpDown _numSnapDistance;
+    private NumericUpDown _numSnapToleranceMs;
+    private NumericUpDown _numSnapTolerancePx;
 
     private SnapSettings _settings = new();
     private ToolStripStatusLabel _statusLabel;
     private TabControl _tabControl;
     private TabPage _tabGeneral, _tabEdges, _tabDisplay, _tabFilter, _tabCustom, _tabAbout;
     private TextBox _txtAppWhite, _txtAppBlack;
-
-    // 8方向图片路径
-    private readonly TextBox[] _txtArrowDirImages = new TextBox[8];
     private TextBox _txtArrowSinglePath;
 
     // 过滤设置控件
@@ -607,7 +607,7 @@ public partial class SettingForm : Form
         // 分隔线
         var sep = new Label
         {
-            AutoSize = false, 
+            AutoSize = false,
             Height = 1,
             Dock = DockStyle.Top,
             BorderStyle = BorderStyle.Fixed3D
@@ -624,7 +624,7 @@ public partial class SettingForm : Form
         };
         _languageCombo = new ComboBox
         {
-            Width = 150, 
+            Width = 150,
             DropDownStyle = ComboBoxStyle.DropDownList
         };
         LoadLanguages();
@@ -677,8 +677,8 @@ public partial class SettingForm : Form
         _txtTitleWhite = new TextBox
         {
             Dock = DockStyle.Fill,
-            Multiline = true, 
-            Height = 50, 
+            Multiline = true,
+            Height = 50,
             ScrollBars = ScrollBars.Vertical
         };
         panel.Controls.Add(_lblTitleWhite, 0, 1);
@@ -694,7 +694,7 @@ public partial class SettingForm : Form
         {
             Dock = DockStyle.Fill,
             Multiline = true,
-            Height = 50, 
+            Height = 50,
             ScrollBars = ScrollBars.Vertical
         };
         panel.Controls.Add(_lblTitleBlack, 0, 2);
@@ -725,7 +725,7 @@ public partial class SettingForm : Form
         _txtAppBlack = new TextBox
         {
             Dock = DockStyle.Fill,
-            Multiline = true, 
+            Multiline = true,
             Height = 50,
             ScrollBars = ScrollBars.Vertical
         };
@@ -786,11 +786,12 @@ public partial class SettingForm : Form
         _cmbArrowMode.SelectedIndexChanged += (_, _) =>
         {
             var mode = (_cmbArrowMode.SelectedItem as ComboBoxItem)?.Value ?? "";
+            var loc = LocalizationService.Instance;
             lblModeHint.Text = mode switch
             {
-                "single" => "只需一张朝右的图片，程序会自动旋转出对应样式",
-                "per_direction" => "各个方向完全自定义，如果不填即为不需要对应方向的箭头显示",
-                "none" => "不显示箭头",
+                "single" => loc.GetString("arrow_hint_single"),
+                "per_direction" => loc.GetString("arrow_hint_per_direction"),
+                "none" => loc.GetString("arrow_hint_none"),
                 _ => ""
             };
         };
@@ -992,8 +993,9 @@ public partial class SettingForm : Form
     private static void BrowseAndCopyImage(TextBox targetTextBox)
     {
         using var dialog = new OpenFileDialog();
-        dialog.Filter = "图片文件|*.png;*.jpg;*.jpeg;*.bmp;*.gif|所有文件|*.*";
-        dialog.Title = "选择箭头图片";
+        var loc = LocalizationService.Instance;
+        dialog.Filter = loc.GetString("image_file_filter");
+        dialog.Title = loc.GetString("select_arrow_image");
 
         if (dialog.ShowDialog() == DialogResult.OK)
             targetTextBox.Text = dialog.FileName;
@@ -1116,7 +1118,7 @@ public partial class SettingForm : Form
 
         var lblAuthor = new Label
         {
-            Text = loc.GetString("author", "Black_Moss"),
+            Text = loc.GetString("author", "Black_Moss, Mimo, LongCat"),
             AutoSize = true
         };
 
@@ -1236,7 +1238,7 @@ public partial class SettingForm : Form
         _cmbArrowMode.ValueMember = nameof(ComboBoxItem.Value);
         // 恢复选中
         for (var i = 0; i < _cmbArrowMode.Items.Count; i++)
-            if (((ComboBoxItem)_cmbArrowMode.Items[i]).Value == prevMode)
+            if (((ComboBoxItem)_cmbArrowMode.Items[i]!).Value == prevMode)
             {
                 _cmbArrowMode.SelectedIndex = i;
                 break;
@@ -1244,11 +1246,11 @@ public partial class SettingForm : Form
 
         var dirLocKeys = new[]
         {
-            "dir_left", 
+            "dir_left",
             "dir_right",
-            "dir_top", 
-            "dir_bottom", 
-            "dir_top_left", 
+            "dir_top",
+            "dir_bottom",
+            "dir_top_left",
             "dir_top_right",
             "dir_bottom_left",
             "dir_bottom_right"
@@ -1343,7 +1345,7 @@ public partial class SettingForm : Form
 
         // 自定义设置
         for (var i = 0; i < _cmbArrowMode.Items.Count; i++)
-            if (((ComboBoxItem)_cmbArrowMode.Items[i]).Value == _settings.Custom.Arrow.ImageMode)
+            if (((ComboBoxItem)_cmbArrowMode.Items[i]!).Value == _settings.Custom.Arrow.ImageMode)
             {
                 _cmbArrowMode.SelectedIndex = i;
                 break;
