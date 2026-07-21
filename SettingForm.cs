@@ -28,7 +28,6 @@ public partial class SettingForm : Form
     // 边缘设置控件
     private CheckBox _chkLeft, _chkRight, _chkTop, _chkBottom;
     private CheckBox _chkRestoreOnExit;
-    private CheckBox _chkShowArrow;
     private CheckBox _chkTopLeft, _chkTopRight, _chkBottomLeft, _chkBottomRight;
     private CheckBox _chkUseHide;
 
@@ -84,7 +83,6 @@ public partial class SettingForm : Form
         _numCheckInterval = new NumericUpDown();
         _numPopupThreshold = new NumericUpDown();
         _chkAutoStart = new CheckBox();
-        _chkShowArrow = new CheckBox();
         _chkRestoreOnExit = new CheckBox();
         _chkLeft = new CheckBox();
         _chkRight = new CheckBox();
@@ -408,11 +406,6 @@ public partial class SettingForm : Form
             AutoSize = true,
             Padding = new Padding(0, 4, 0, 0)
         };
-        _chkShowArrow = new CheckBox
-        {
-            AutoSize = true,
-            Padding = new Padding(0, 4, 0, 0)
-        };
         _chkRestoreOnExit = new CheckBox
         {
             AutoSize = true,
@@ -421,9 +414,7 @@ public partial class SettingForm : Form
 
         panel.Controls.Add(_chkAutoStart, 0, 4);
         panel.SetColumnSpan(_chkAutoStart, 2);
-        panel.Controls.Add(_chkShowArrow, 0, 5);
-        panel.SetColumnSpan(_chkShowArrow, 2);
-        panel.Controls.Add(_chkRestoreOnExit, 0, 6);
+        panel.Controls.Add(_chkRestoreOnExit, 0, 5);
         panel.SetColumnSpan(_chkRestoreOnExit, 2);
 
         var scroll = new Panel
@@ -665,15 +656,38 @@ public partial class SettingForm : Form
             AutoSize = true,
             TextAlign = ContentAlignment.MiddleLeft
         };
-        _cmbArrowMode = new ComboBox { Width = 180, DropDownStyle = ComboBoxStyle.DropDownList };
-        _cmbArrowMode.Items.Add(new ComboBoxItem("single", "Single (Auto Rotate)"));
-        _cmbArrowMode.Items.Add(new ComboBoxItem("per_direction", "Per Direction (8 Images)"));
-        _cmbArrowMode.Items.Add(new ComboBoxItem("none", "No Image"));
+        _cmbArrowMode = new ComboBox { Width = 200, DropDownStyle = ComboBoxStyle.DropDownList };
+        _cmbArrowMode.Items.Add(new ComboBoxItem("single", "单张旋转"));
+        _cmbArrowMode.Items.Add(new ComboBoxItem("per_direction", "8方向独立"));
+        _cmbArrowMode.Items.Add(new ComboBoxItem("none", "无图片（不显示箭头）"));
         _cmbArrowMode.DisplayMember = nameof(ComboBoxItem.Text);
         _cmbArrowMode.ValueMember = nameof(ComboBoxItem.Value);
         _cmbArrowMode.SelectedIndexChanged += (_, _) => UpdateArrowDirectionVisibility();
         panel.Controls.Add(_lblArrowMode, 0, row);
         panel.Controls.Add(_cmbArrowMode, 1, row);
+
+        // 模式说明
+        row++;
+        var lblModeHint = new Label
+        {
+            AutoSize = true,
+            ForeColor = SystemColors.GrayText,
+            Padding = new Padding(0, 2, 0, 8),
+            MaximumSize = new Size(500, 0)
+        };
+        _cmbArrowMode.SelectedIndexChanged += (_, _) =>
+        {
+            var mode = (_cmbArrowMode.SelectedItem as ComboBoxItem)?.Value ?? "";
+            lblModeHint.Text = mode switch
+            {
+                "single" => "只需一张朝右的图片，程序会自动旋转出对应样式",
+                "per_direction" => "各个方向完全自定义，如果不填即为不需要对应方向的箭头显示",
+                "none" => "不显示箭头",
+                _ => ""
+            };
+        };
+        panel.Controls.Add(lblModeHint, 0, row);
+        panel.SetColumnSpan(lblModeHint, 3);
 
         // 图片大小
         row++;
@@ -717,7 +731,7 @@ public partial class SettingForm : Form
             Text = "...",
             Width = 30
         };
-        btnSingleBrowse.Click += (_, _) => BrowseAndCopyImage(_txtArrowSinglePath, "arrow.png");
+        btnSingleBrowse.Click += (_, _) => BrowseAndCopyImage(_txtArrowSinglePath);
         var singlePanel = new FlowLayoutPanel
         {
             FlowDirection = FlowDirection.LeftToRight,
@@ -746,7 +760,7 @@ public partial class SettingForm : Form
                 Text = "...",
                 Width = 30
             };
-            btnBrowse.Click += (_, _) => BrowseAndCopyImage(_txtArrowDirImages[idx], $"arrow_{dir}.png");
+            btnBrowse.Click += (_, _) => BrowseAndCopyImage(_txtArrowDirImages[idx]);
             var dirPanel = new FlowLayoutPanel
             {
                 FlowDirection = FlowDirection.LeftToRight,
@@ -786,7 +800,6 @@ public partial class SettingForm : Form
         _numCheckInterval.Value = def.CheckInterval;
         _numPopupThreshold.Value = def.PopupThreshold;
         _chkAutoStart.Checked = def.AutoStart;
-        _chkShowArrow.Checked = def.ShowArrow;
         _chkRestoreOnExit.Checked = def.RestoreOnExit;
         _statusLabel.Text = LocalizationService.Instance.GetString("reset_done");
     }
@@ -859,33 +872,15 @@ public partial class SettingForm : Form
         }
     }
 
-    // 览选择图片文件，复制到 Custom 文件夹并设置文件名
-    private static void BrowseAndCopyImage(TextBox targetTextBox, string targetFileName)
+    // 选择图片文件，存储完整路径到文本框
+    private static void BrowseAndCopyImage(TextBox targetTextBox)
     {
-        using var dialog = new OpenFileDialog
-        {
-            Filter = "图片文件|*.png;*.jpg;*.jpeg;*.bmp;*.gif|所有文件|*.*",
-            Title = "选择箭头图片"
-        };
+        using var dialog = new OpenFileDialog();
+        dialog.Filter = "图片文件|*.png;*.jpg;*.jpeg;*.bmp;*.gif|所有文件|*.*";
+        dialog.Title = "选择箭头图片";
 
-        if (dialog.ShowDialog() != DialogResult.OK) return;
-
-        try
-        {
-            var customDir = Path.Combine(AppContext.BaseDirectory, "Custom");
-            Directory.CreateDirectory(customDir);
-
-            var destPath = Path.Combine(customDir, targetFileName);
-            File.Copy(dialog.FileName, destPath, true);
-
-            targetTextBox.Text = targetFileName;
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"复制图片失败: {ex.Message}", "错误",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
-        }
+        if (dialog.ShowDialog() == DialogResult.OK)
+            targetTextBox.Text = dialog.FileName;
     }
 
     // ====== 边缘标签页 ======
@@ -1090,7 +1085,6 @@ public partial class SettingForm : Form
         _lblCheckInterval.Text = loc.GetString("check_interval");
         _lblPopupThreshold.Text = loc.GetString("popup_threshold");
         _chkAutoStart.Text = loc.GetString("auto_start");
-        _chkShowArrow.Text = loc.GetString("show_arrow");
         _chkRestoreOnExit.Text = loc.GetString("restore_on_exit");
 
         // 边缘标签
@@ -1204,7 +1198,6 @@ public partial class SettingForm : Form
         _numSnapBackCooldown.Value = _settings.Display.SnapBackCooldownMs;
         _chkUseHide.Checked = _settings.Display.UseHide;
         _chkAutoStart.Checked = _settings.Base.AutoStart;
-        _chkShowArrow.Checked = _settings.Base.ShowArrow;
         _chkRestoreOnExit.Checked = _settings.Base.RestoreOnExit;
 
         // 过滤设置
@@ -1246,7 +1239,7 @@ public partial class SettingForm : Form
         _settings.Display.SnapBackCooldownMs = (int)_numSnapBackCooldown.Value;
         _settings.Display.UseHide = _chkUseHide.Checked;
         _settings.Base.AutoStart = _chkAutoStart.Checked;
-        _settings.Base.ShowArrow = _chkShowArrow.Checked;
+        _settings.Base.RestoreOnExit = _chkRestoreOnExit.Checked;
 
         // 过滤设置（每行一个，去除空行）
         _settings.Filter.TitleWhiteList = [.. _txtTitleWhite.Lines.Where(l => !string.IsNullOrWhiteSpace(l))];
@@ -1274,6 +1267,9 @@ public partial class SettingForm : Form
 
         _snapService.UpdateSettings(_settings);
         SettingsService.Save(_settings);
+
+        // 重新加载箭头设置，使更改立即生效
+        ScreenArrowRenderer.LoadSettings(_settings.Custom.Arrow);
     }
 
     private void BtnOK_Click(object? sender, EventArgs e)

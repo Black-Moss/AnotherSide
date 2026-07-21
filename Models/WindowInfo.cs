@@ -166,10 +166,10 @@ public class EdgeSettings
             EdgeType.Right => "right",
             EdgeType.Top => "top",
             EdgeType.Bottom => "bottom",
-            EdgeType.TopLeft => "topLeft",
-            EdgeType.TopRight => "topRight",
-            EdgeType.BottomLeft => "bottomLeft",
-            EdgeType.BottomRight => "bottomRight",
+            EdgeType.TopLeft => "top_left",
+            EdgeType.TopRight => "top_right",
+            EdgeType.BottomLeft => "bottom_left",
+            EdgeType.BottomRight => "bottom_right",
             _ => ""
         };
         return key != "" && Enabled.TryGetValue(key, out var enabled) && enabled;
@@ -184,10 +184,10 @@ public class EdgeSettings
             EdgeType.Right => "right",
             EdgeType.Top => "top",
             EdgeType.Bottom => "bottom",
-            EdgeType.TopLeft => "topLeft",
-            EdgeType.TopRight => "topRight",
-            EdgeType.BottomLeft => "bottomLeft",
-            EdgeType.BottomRight => "bottomRight",
+            EdgeType.TopLeft => "top_left",
+            EdgeType.TopRight => "top_right",
+            EdgeType.BottomLeft => "bottom_left",
+            EdgeType.BottomRight => "bottom_right",
             _ => ""
         };
         if (key != "")

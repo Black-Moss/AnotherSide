@@ -25,7 +25,7 @@ public static class SettingsService
             if (File.Exists(SettingsPath))
             {
                 var json = File.ReadAllText(SettingsPath);
-                return JsonSerializer.Deserialize<SnapSettings>(json) ?? new SnapSettings();
+                return JsonSerializer.Deserialize<SnapSettings>(json, _options) ?? new SnapSettings();
             }
         }
         catch (Exception ex)

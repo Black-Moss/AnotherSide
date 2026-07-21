@@ -32,7 +32,7 @@ public class ScreenArrowRenderer : IDisposable
         switch (settings.ImageMode)
         {
             case "single" when !string.IsNullOrEmpty(settings.SingleImagePath):
-                var fullPath = Path.Combine(AppContext.BaseDirectory, settings.SingleImagePath);
+                var fullPath = ResolveImagePath(settings.SingleImagePath);
                 if (File.Exists(fullPath))
                     _originalArrow = LoadAndScale(fullPath, settings.ImageSize);
                 break;
@@ -40,8 +40,8 @@ public class ScreenArrowRenderer : IDisposable
             case "per_direction":
                 foreach (var (dir, path) in settings.DirectionImages)
                 {
-                    if (string.IsNullOrEmpty(path)) continue;
-                    var dirPath = Path.Combine(AppContext.BaseDirectory, path);
+                    if (string.IsNullOrEmpty(path)) continue; // 为空时即不需要箭头
+                    var dirPath = ResolveImagePath(path);
                     if (File.Exists(dirPath))
                         _directionArrows[dir] = LoadAndScale(dirPath, settings.ImageSize);
                 }
@@ -61,6 +61,7 @@ public class ScreenArrowRenderer : IDisposable
 
     public void Show(WindowInfo window, EdgeType edge)
     {
+        // 为空时即不需要箭头
         if (_currentSettings == null || _currentSettings.ImageMode == "none")
             return;
 
@@ -125,13 +126,22 @@ public class ScreenArrowRenderer : IDisposable
             EdgeType.Right => "right",
             EdgeType.Top => "top",
             EdgeType.Bottom => "bottom",
-            EdgeType.TopLeft => "topLeft",
-            EdgeType.TopRight => "topRight",
-            EdgeType.BottomLeft => "bottomLeft",
-            EdgeType.BottomRight => "bottomRight",
+            EdgeType.TopLeft => "top_left",
+            EdgeType.TopRight => "top_right",
+            EdgeType.BottomLeft => "bottom_left",
+            EdgeType.BottomRight => "bottom_right",
             _ => ""
         };
-        return key != "" && _directionArrows.TryGetValue(key, out var bmp) ? bmp : _originalArrow;
+        // 为空时即不需要箭头：未配置的方向不显示
+        return key != "" && _directionArrows.TryGetValue(key, out var bmp) ? bmp : null;
+    }
+
+    /// <summary>
+    /// 解析图片路径：绝对路径直接返回，相对路径基于 AppContext.BaseDirectory
+    /// </summary>
+    private static string ResolveImagePath(string path)
+    {
+        return Path.IsPathRooted(path) ? path : Path.Combine(AppContext.BaseDirectory, path);
     }
 
     /// <summary>
@@ -201,6 +211,8 @@ public class ScreenArrowRenderer : IDisposable
 // 箭头窗口 - 使用 UpdateLayeredWindow 实现像素级透明
 public partial class ArrowForm : Form
 {
+    protected override bool ShowWithoutActivation => true;
+
     private const uint ULW_ALPHA = 0x00000002;
     private const byte AC_SRC_ALPHA = 0x01;
     private const byte AC_SRC_OVER = 0x00;
@@ -225,7 +237,8 @@ public partial class ArrowForm : Form
         get
         {
             var cp = base.CreateParams;
-            cp.ExStyle |= 0x80000; // WS_EX_LAYERED
+            cp.ExStyle |= 0x80000;  // WS_EX_LAYERED
+            cp.ExStyle |= 0x08000000; // WS_EX_NOACTIVATE - 不激活窗口
             cp.ExStyle |= 0x20; // WS_EX_TRANSPARENT
             return cp;
         }
