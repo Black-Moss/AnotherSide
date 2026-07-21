@@ -27,6 +27,8 @@ public partial class SettingForm : Form
 
     // 边缘设置控件
     private CheckBox _chkLeft, _chkRight, _chkTop, _chkBottom;
+    private CheckBox _chkAutoMonitorOnStart;
+    private CheckBox _chkHideSettingsOnStart;
     private CheckBox _chkRestoreOnExit;
     private CheckBox _chkTopLeft, _chkTopRight, _chkBottomLeft, _chkBottomRight;
     private CheckBox _chkUseHide;
@@ -90,6 +92,8 @@ public partial class SettingForm : Form
         _lblSnapTolerancePx = new Label();
         _lblSnapToleranceMs = new Label();
         _chkAutoStart = new CheckBox();
+        _chkAutoMonitorOnStart = new CheckBox();
+        _chkHideSettingsOnStart = new CheckBox();
         _chkRestoreOnExit = new CheckBox();
         _chkLeft = new CheckBox();
         _chkRight = new CheckBox();
@@ -153,12 +157,23 @@ public partial class SettingForm : Form
         UpdateUILanguage();
 
         LocalizationService.Instance.OnLanguageChanged += OnLanguageChanged;
+
+        // 根据设置自动启动监控（在事件订阅和 UI 初始化之后）
+        if (_settings.Base.AutoMonitorOnStart && !_snapService.IsRunning)
+        {
+            _snapService.Start();
+            WatchdogHelper.StartWatchdog();
+        }
+
+        // 同步按钮状态与实际运行状态
+        _btnStart.Enabled = !_snapService.IsRunning;
+        _btnStop.Enabled = _snapService.IsRunning;
     }
 
     private void InitializeCustomComponents()
     {
         Size = new Size(520, 480);
-        MinimumSize = new Size(420, 350);
+        MinimumSize = new Size(480, 350);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.Sizable;
         MinimizeBox = true;
@@ -479,7 +494,16 @@ public partial class SettingForm : Form
 
         panel.Controls.Add(_chkAutoStart, 0, 6);
         panel.SetColumnSpan(_chkAutoStart, 2);
-        panel.Controls.Add(_chkRestoreOnExit, 0, 7);
+        _chkAutoMonitorOnStart.AutoSize = true;
+        _chkAutoMonitorOnStart.Padding = new Padding(0, 4, 0, 0);
+        panel.Controls.Add(_chkAutoMonitorOnStart, 0, 7);
+        panel.SetColumnSpan(_chkAutoMonitorOnStart, 2);
+        _chkHideSettingsOnStart.AutoSize = false;
+        _chkHideSettingsOnStart.Width = 450;
+        _chkHideSettingsOnStart.Padding = new Padding(0, 4, 0, 0);
+        panel.Controls.Add(_chkHideSettingsOnStart, 0, 8);
+        panel.SetColumnSpan(_chkHideSettingsOnStart, 2);
+        panel.Controls.Add(_chkRestoreOnExit, 0, 9);
         panel.SetColumnSpan(_chkRestoreOnExit, 2);
 
         var scroll = new Panel
@@ -889,6 +913,8 @@ public partial class SettingForm : Form
         _numSnapTolerancePx.Value = def.SnapTolerancePx;
         _numSnapToleranceMs.Value = def.SnapToleranceMs;
         _chkAutoStart.Checked = def.AutoStart;
+        _chkAutoMonitorOnStart.Checked = def.AutoMonitorOnStart;
+        _chkHideSettingsOnStart.Checked = def.HideSettingsOnStart;
         _chkRestoreOnExit.Checked = def.RestoreOnExit;
         _statusLabel.Text = LocalizationService.Instance.GetString("reset_done");
     }
@@ -1176,6 +1202,8 @@ public partial class SettingForm : Form
         _lblSnapTolerancePx.Text = loc.GetString("snap_tolerance_px");
         _lblSnapToleranceMs.Text = loc.GetString("snap_tolerance_ms");
         _chkAutoStart.Text = loc.GetString("auto_start");
+        _chkAutoMonitorOnStart.Text = loc.GetString("auto_monitor_on_start");
+        _chkHideSettingsOnStart.Text = loc.GetString("hide_settings_on_start");
         _chkRestoreOnExit.Text = loc.GetString("restore_on_exit");
 
         // 边缘标签
@@ -1290,7 +1318,11 @@ public partial class SettingForm : Form
         _numAnimationDuration.Value = _settings.Display.AnimationDurationMs;
         _numSnapBackCooldown.Value = _settings.Display.SnapBackCooldownMs;
         _chkUseHide.Checked = _settings.Display.UseHide;
+        // 以注册表实际状态为准（防止手动删除注册表项后 UI 不同步）
+        _settings.Base.AutoStart = AutoStartHelper.IsAutoStartEnabled();
         _chkAutoStart.Checked = _settings.Base.AutoStart;
+        _chkAutoMonitorOnStart.Checked = _settings.Base.AutoMonitorOnStart;
+        _chkHideSettingsOnStart.Checked = _settings.Base.HideSettingsOnStart;
         _chkRestoreOnExit.Checked = _settings.Base.RestoreOnExit;
 
         // 过滤设置
@@ -1334,6 +1366,10 @@ public partial class SettingForm : Form
         _settings.Display.SnapBackCooldownMs = (int)_numSnapBackCooldown.Value;
         _settings.Display.UseHide = _chkUseHide.Checked;
         _settings.Base.AutoStart = _chkAutoStart.Checked;
+        // 同步注册表自启动项
+        AutoStartHelper.SetAutoStart(_chkAutoStart.Checked);
+        _settings.Base.AutoMonitorOnStart = _chkAutoMonitorOnStart.Checked;
+        _settings.Base.HideSettingsOnStart = _chkHideSettingsOnStart.Checked;
         _settings.Base.RestoreOnExit = _chkRestoreOnExit.Checked;
 
         // 过滤设置（每行一个，去除空行）
@@ -1381,6 +1417,7 @@ public partial class SettingForm : Form
     private void StartMonitoring()
     {
         _snapService.Start();
+        WatchdogHelper.StartWatchdog();
         _statusLabel.Text = LocalizationService.Instance.GetString("monitoring_started");
         _btnStart.Enabled = false;
         _btnStop.Enabled = true;
@@ -1389,6 +1426,8 @@ public partial class SettingForm : Form
     private void StopMonitoring()
     {
         _snapService.Stop();
+        WatchdogHelper.StopWatchdog();
+        WatchdogHelper.ClearAllRecords();
         _statusLabel.Text = LocalizationService.Instance.GetString("monitoring_stopped");
         _btnStart.Enabled = true;
         _btnStop.Enabled = false;
@@ -1414,6 +1453,8 @@ public partial class SettingForm : Form
     {
         _snapService.RestoreSnappedWindows();
         _snapService.Stop();
+        WatchdogHelper.StopWatchdog();
+        WatchdogHelper.ClearAllRecords();
         _arrowRenderer.Dispose();
         _notifyIcon.Dispose();
         Application.Exit();

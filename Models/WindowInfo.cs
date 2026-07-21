@@ -137,6 +137,12 @@ public class BaseSettings
     /// <summary>退出时恢复窗口</summary>
     public bool RestoreOnExit { get; set; } = true;
 
+    /// <summary>启动时自动开始监控</summary>
+    public bool AutoMonitorOnStart { get; set; } = true;
+
+    /// <summary>启动时不显示设置窗口（直接最小化到托盘）</summary>
+    public bool HideSettingsOnStart { get; set; }
+
     /// <summary>缩回宽限范围（像素）：鼠标在窗口外多远内不触发缩回</summary>
     public int SnapTolerancePx { get; set; } = 50;
 

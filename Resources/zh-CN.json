@@ -29,6 +29,8 @@
   
   "features": "功能开关",
   "auto_start": "开机自启动",
+  "auto_monitor_on_start": "启动时自动监控",
+  "hide_settings_on_start": "启动时不显示设置窗口",
   "show_arrow": "显示箭头指示器",
   "restore_on_exit": "退出时恢复窗口",
   

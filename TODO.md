@@ -59,7 +59,6 @@
 
 ### 低优先级
 - [ ] 边缘指示器增强（3箭头+可调间距+渐变色块样式）
-- [ ] 开机自启动
 
 ---
 
@@ -89,6 +88,7 @@ AnotherSide/
 │
 ├── Helpers/                            # 辅助工具
 │   ├── ScreenHelper.cs                 # 屏幕辅助（含全屏/桌面检测）
+│   ├── AutoStartHelper.cs              # 开机自启动（注册表）
 │   ├── FocusHelper.cs                  # 焦点管理
 │   ├── WindowAnimator.cs               # 平滑动画（多窗口并发）
 │   └── ScreenArrowRenderer.cs          # 箭头渲染器

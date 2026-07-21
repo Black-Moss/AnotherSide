@@ -28,7 +28,9 @@
   "snap_tolerance_ms_desc": "Time after popup before snap-back can trigger (ms)",
   
   "features": "Features",
-  "auto_start": "Auto Start",
+  "auto_start": "Auto Start (Boot)",
+  "auto_monitor_on_start": "Auto Monitor on Start",
+  "hide_settings_on_start": "Hide Settings on Start",
   "show_arrow": "Show Arrow Indicator",
   "restore_on_exit": "Restore on Exit",
   

@@ -91,6 +91,7 @@ public class WindowSnapService
             }
 
         ResetAllStates();
+        WatchdogHelper.ClearAllRecords();
         OnStatusChanged?.Invoke(LocalizationService.Instance.GetString("layout_restored", restoredCount));
     }
     
@@ -121,6 +122,7 @@ public class WindowSnapService
         }
         
         ResetAllStates();
+        WatchdogHelper.ClearAllRecords();
         OnStatusChanged?.Invoke(LocalizationService.Instance.GetString("layout_restored", restoredCount));
     }
     
@@ -434,6 +436,19 @@ public class WindowSnapService
 
         state.SnapState = WindowSnapState.Snapped;
         state.IsHidden = true;
+
+        // 持久化吸附状态到文件（供守护进程在主程序异常退出时恢复窗口）
+        try
+        {
+            var processName = "";
+            try { processName = System.Diagnostics.Process.GetProcessById(state.Info.ProcessId).ProcessName; }
+            catch { /* 进程可能已退出 */ }
+            WatchdogHelper.RecordSnappedWindow(hWnd, state.OriginalRect, state.Info.Title, processName);
+        }
+        catch
+        {
+            // 记录失败不影响主程序
+        }
 
         OnStatusChanged?.Invoke(LocalizationService.Instance.GetString("window_snapped", state.SnappedEdge));
     }
