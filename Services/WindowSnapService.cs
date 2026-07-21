@@ -383,9 +383,10 @@ public class WindowSnapService
             return;
         }
 
-        // 检查鼠标是否在窗口范围内或任务栏区域
-        var cursorInWindow = cursorPos.X >= rect.Left && cursorPos.X <= rect.Right &&
-                             cursorPos.Y >= rect.Top && cursorPos.Y <= rect.Bottom;
+        // 检查鼠标是否在窗口范围内（含宽限范围，方便调整窗口大小）
+        var tolerance = _settings.Base.SnapTolerancePx;
+        var cursorInWindow = cursorPos.X >= rect.Left - tolerance && cursorPos.X <= rect.Right + tolerance &&
+                             cursorPos.Y >= rect.Top - tolerance && cursorPos.Y <= rect.Bottom + tolerance;
 
         // 如果鼠标不在窗口内，检查是否在任务栏区域（屏幕边缘附近）
         var cursorInTaskbarArea = false;
@@ -460,7 +461,7 @@ public class WindowSnapService
         state.IsHidden = false;
 
         // 弹出后冷却（防止显示桌面等场景下立即被缩回）
-        _popupCooldowns[hWnd] = DateTime.UtcNow.AddMilliseconds(_settings.Display.AnimationDurationMs + 200);
+        _popupCooldowns[hWnd] = DateTime.UtcNow.AddMilliseconds(_settings.Display.AnimationDurationMs + _settings.Base.SnapToleranceMs);
 
         // 计算动画起始位置（屏幕边缘外）
         var (startX, startY) = GetAnimationStartPosition(state.SnappedEdge, width, height, x, y);

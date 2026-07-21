@@ -22,6 +22,10 @@
   "check_interval_desc": "How often to check window position (ms)",
   "popup_threshold": "Popup Threshold",
   "popup_threshold_desc": "How close to edge before popup (pixels)",
+  "snap_tolerance_px": "Snap-back Tolerance",
+  "snap_tolerance_px_desc": "How far outside window before snap-back (pixels)",
+  "snap_tolerance_ms": "Popup Tolerance",
+  "snap_tolerance_ms_desc": "Time after popup before snap-back can trigger (ms)",
   
   "features": "Features",
   "auto_start": "Auto Start",

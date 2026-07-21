@@ -137,6 +137,12 @@ public class BaseSettings
     /// <summary>退出时恢复窗口</summary>
     public bool RestoreOnExit { get; set; } = true;
 
+    /// <summary>缩回宽限范围（像素）：鼠标在窗口外多远内不触发缩回</summary>
+    public int SnapTolerancePx { get; set; } = 50;
+
+    /// <summary>弹出宽限时间（毫秒）：弹出后多久内不触发缩回</summary>
+    public int SnapToleranceMs { get; set; } = 200;
+
     /// <summary>恢复默认时显示警告</summary>
     public bool ShowResetWarnings { get; set; } = true;
 }

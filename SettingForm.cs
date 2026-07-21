@@ -48,6 +48,7 @@ public partial class SettingForm : Form
 
     // 标签控件（用于本地化更新）
     private Label _lblSnapDistance, _lblCheckInterval, _lblPopupThreshold;
+    private Label _lblSnapTolerancePx, _lblSnapToleranceMs;
     private Label _lblTitleWhite, _lblTitleBlack;
     private NotifyIcon _notifyIcon;
 
@@ -57,6 +58,8 @@ public partial class SettingForm : Form
     private NumericUpDown _numCheckInterval;
     private NumericUpDown _numPopupThreshold;
     private NumericUpDown _numSnapBackCooldown;
+    private NumericUpDown _numSnapTolerancePx;
+    private NumericUpDown _numSnapToleranceMs;
 
     // 基本设置控件
     private NumericUpDown _numSnapDistance;
@@ -82,6 +85,10 @@ public partial class SettingForm : Form
         _numSnapDistance = new NumericUpDown();
         _numCheckInterval = new NumericUpDown();
         _numPopupThreshold = new NumericUpDown();
+        _numSnapTolerancePx = new NumericUpDown();
+        _numSnapToleranceMs = new NumericUpDown();
+        _lblSnapTolerancePx = new Label();
+        _lblSnapToleranceMs = new Label();
         _chkAutoStart = new CheckBox();
         _chkRestoreOnExit = new CheckBox();
         _chkLeft = new CheckBox();
@@ -382,12 +389,70 @@ public partial class SettingForm : Form
             Padding = new Padding(4, 4, 0, 0)
         });
 
+        // 缩回宽限范围
+        _lblSnapTolerancePx = new Label
+        {
+            AutoSize = true,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(0, 4, 0, 0)
+        };
+        var snapTolPxPanel = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.LeftToRight,
+            AutoSize = true
+        };
+        _numSnapTolerancePx = new NumericUpDown
+        {
+            Minimum = 0,
+            Maximum = 200,
+            Value = 50,
+            Width = 80
+        };
+        snapTolPxPanel.Controls.Add(_numSnapTolerancePx);
+        snapTolPxPanel.Controls.Add(new Label
+        {
+            Text = "px",
+            AutoSize = true,
+            Padding = new Padding(4, 4, 0, 0)
+        });
+
+        // 弹出宽限时间
+        _lblSnapToleranceMs = new Label
+        {
+            AutoSize = true,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(0, 4, 0, 0)
+        };
+        var snapTolMsPanel = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.LeftToRight,
+            AutoSize = true
+        };
+        _numSnapToleranceMs = new NumericUpDown
+        {
+            Minimum = 0,
+            Maximum = 2000,
+            Value = 200,
+            Width = 80
+        };
+        snapTolMsPanel.Controls.Add(_numSnapToleranceMs);
+        snapTolMsPanel.Controls.Add(new Label
+        {
+            Text = "ms",
+            AutoSize = true,
+            Padding = new Padding(4, 4, 0, 0)
+        });
+
         panel.Controls.Add(_lblSnapDistance, 0, 0);
         panel.Controls.Add(snapDistPanel, 1, 0);
         panel.Controls.Add(_lblCheckInterval, 0, 1);
         panel.Controls.Add(checkPanel, 1, 1);
         panel.Controls.Add(_lblPopupThreshold, 0, 2);
         panel.Controls.Add(popupPanel, 1, 2);
+        panel.Controls.Add(_lblSnapTolerancePx, 0, 3);
+        panel.Controls.Add(snapTolPxPanel, 1, 3);
+        panel.Controls.Add(_lblSnapToleranceMs, 0, 4);
+        panel.Controls.Add(snapTolMsPanel, 1, 4);
 
         // 分隔线
         var sep = new Label
@@ -397,7 +462,7 @@ public partial class SettingForm : Form
             Dock = DockStyle.Top,
             BorderStyle = BorderStyle.Fixed3D
         };
-        panel.Controls.Add(sep, 0, 3);
+        panel.Controls.Add(sep, 0, 5);
         panel.SetColumnSpan(sep, 2);
 
         // 功能开关
@@ -412,9 +477,9 @@ public partial class SettingForm : Form
             Padding = new Padding(0, 4, 0, 0)
         };
 
-        panel.Controls.Add(_chkAutoStart, 0, 4);
+        panel.Controls.Add(_chkAutoStart, 0, 6);
         panel.SetColumnSpan(_chkAutoStart, 2);
-        panel.Controls.Add(_chkRestoreOnExit, 0, 5);
+        panel.Controls.Add(_chkRestoreOnExit, 0, 7);
         panel.SetColumnSpan(_chkRestoreOnExit, 2);
 
         var scroll = new Panel
@@ -515,7 +580,13 @@ public partial class SettingForm : Form
         panel.Controls.Add(_chkUseHide, 1, 2);
 
         // 分隔线
-        var sep = new Label { AutoSize = false, Height = 1, Dock = DockStyle.Top, BorderStyle = BorderStyle.Fixed3D };
+        var sep = new Label
+        {
+            AutoSize = false, 
+            Height = 1,
+            Dock = DockStyle.Top,
+            BorderStyle = BorderStyle.Fixed3D
+        };
         panel.Controls.Add(sep, 0, 3);
         panel.SetColumnSpan(sep, 2);
 
@@ -526,7 +597,11 @@ public partial class SettingForm : Form
             TextAlign = ContentAlignment.MiddleLeft,
             Padding = new Padding(0, 4, 0, 0)
         };
-        _languageCombo = new ComboBox { Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
+        _languageCombo = new ComboBox
+        {
+            Width = 150, 
+            DropDownStyle = ComboBoxStyle.DropDownList
+        };
         LoadLanguages();
         _languageCombo.SelectedIndexChanged += LanguageCombo_SelectedIndexChanged;
 
@@ -577,7 +652,9 @@ public partial class SettingForm : Form
         _txtTitleWhite = new TextBox
         {
             Dock = DockStyle.Fill,
-            Multiline = true, Height = 50, ScrollBars = ScrollBars.Vertical
+            Multiline = true, 
+            Height = 50, 
+            ScrollBars = ScrollBars.Vertical
         };
         panel.Controls.Add(_lblTitleWhite, 0, 1);
         panel.Controls.Add(_txtTitleWhite, 1, 1);
@@ -591,7 +668,9 @@ public partial class SettingForm : Form
         _txtTitleBlack = new TextBox
         {
             Dock = DockStyle.Fill,
-            Multiline = true, Height = 50, ScrollBars = ScrollBars.Vertical
+            Multiline = true,
+            Height = 50, 
+            ScrollBars = ScrollBars.Vertical
         };
         panel.Controls.Add(_lblTitleBlack, 0, 2);
         panel.Controls.Add(_txtTitleBlack, 1, 2);
@@ -605,7 +684,9 @@ public partial class SettingForm : Form
         _txtAppWhite = new TextBox
         {
             Dock = DockStyle.Fill,
-            Multiline = true, Height = 50, ScrollBars = ScrollBars.Vertical
+            Multiline = true,
+            Height = 50,
+            ScrollBars = ScrollBars.Vertical
         };
         panel.Controls.Add(_lblAppWhite, 0, 3);
         panel.Controls.Add(_txtAppWhite, 1, 3);
@@ -619,7 +700,9 @@ public partial class SettingForm : Form
         _txtAppBlack = new TextBox
         {
             Dock = DockStyle.Fill,
-            Multiline = true, Height = 50, ScrollBars = ScrollBars.Vertical
+            Multiline = true, 
+            Height = 50,
+            ScrollBars = ScrollBars.Vertical
         };
         panel.Controls.Add(_lblAppBlack, 0, 4);
         panel.Controls.Add(_txtAppBlack, 1, 4);
@@ -725,7 +808,11 @@ public partial class SettingForm : Form
             AutoSize = true,
             TextAlign = ContentAlignment.MiddleLeft
         };
-        _txtArrowSinglePath = new TextBox { Width = 250, ReadOnly = true };
+        _txtArrowSinglePath = new TextBox
+        {
+            Width = 250,
+            ReadOnly = true
+        };
         var btnSingleBrowse = new Button
         {
             Text = "...",
@@ -799,6 +886,8 @@ public partial class SettingForm : Form
         _numSnapDistance.Value = def.SnapDistance;
         _numCheckInterval.Value = def.CheckInterval;
         _numPopupThreshold.Value = def.PopupThreshold;
+        _numSnapTolerancePx.Value = def.SnapTolerancePx;
+        _numSnapToleranceMs.Value = def.SnapToleranceMs;
         _chkAutoStart.Checked = def.AutoStart;
         _chkRestoreOnExit.Checked = def.RestoreOnExit;
         _statusLabel.Text = LocalizationService.Instance.GetString("reset_done");
@@ -1084,6 +1173,8 @@ public partial class SettingForm : Form
         _lblSnapDistance.Text = loc.GetString("snap_distance");
         _lblCheckInterval.Text = loc.GetString("check_interval");
         _lblPopupThreshold.Text = loc.GetString("popup_threshold");
+        _lblSnapTolerancePx.Text = loc.GetString("snap_tolerance_px");
+        _lblSnapToleranceMs.Text = loc.GetString("snap_tolerance_ms");
         _chkAutoStart.Text = loc.GetString("auto_start");
         _chkRestoreOnExit.Text = loc.GetString("restore_on_exit");
 
@@ -1194,6 +1285,8 @@ public partial class SettingForm : Form
         _numSnapDistance.Value = _settings.Base.SnapDistance;
         _numCheckInterval.Value = _settings.Base.CheckInterval;
         _numPopupThreshold.Value = _settings.Base.PopupThreshold;
+        _numSnapTolerancePx.Value = _settings.Base.SnapTolerancePx;
+        _numSnapToleranceMs.Value = _settings.Base.SnapToleranceMs;
         _numAnimationDuration.Value = _settings.Display.AnimationDurationMs;
         _numSnapBackCooldown.Value = _settings.Display.SnapBackCooldownMs;
         _chkUseHide.Checked = _settings.Display.UseHide;
@@ -1235,6 +1328,8 @@ public partial class SettingForm : Form
         _settings.Base.SnapDistance = (int)_numSnapDistance.Value;
         _settings.Base.CheckInterval = (int)_numCheckInterval.Value;
         _settings.Base.PopupThreshold = (int)_numPopupThreshold.Value;
+        _settings.Base.SnapTolerancePx = (int)_numSnapTolerancePx.Value;
+        _settings.Base.SnapToleranceMs = (int)_numSnapToleranceMs.Value;
         _settings.Display.AnimationDurationMs = (int)_numAnimationDuration.Value;
         _settings.Display.SnapBackCooldownMs = (int)_numSnapBackCooldown.Value;
         _settings.Display.UseHide = _chkUseHide.Checked;
