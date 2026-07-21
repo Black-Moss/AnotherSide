@@ -7,64 +7,73 @@ namespace AnotherSide;
 // 设置界面 - 使用 TabControl 分页
 public partial class SettingForm : Form
 {
+    private static readonly string[] DirectionKeys =
+    [
+        "left",
+        "right",
+        "top",
+        "bottom",
+        "top_left",
+        "top_right",
+        "bottom_left",
+        "bottom_right"
+    ];
+
     private readonly ScreenArrowRenderer _arrowRenderer;
     private readonly WindowSnapService _snapService;
-    private NotifyIcon _notifyIcon;
-    private ContextMenuStrip _contextMenu;
-
-    // 基本设置控件
-    private NumericUpDown _numSnapDistance;
-    private NumericUpDown _numCheckInterval;
-    private NumericUpDown _numPopupThreshold;
+    private Button _btnCancel, _btnOK, _btnApply;
+    private Button _btnStart, _btnStop, _btnRecord, _btnRestore;
     private CheckBox _chkAutoStart;
-    private CheckBox _chkShowArrow;
-    private CheckBox _chkRestoreOnExit;
-
-    // 显示参数控件
-    private NumericUpDown _numAnimationDuration;
-    private NumericUpDown _numSnapBackCooldown;
-    private CheckBox _chkUseHide;
 
     // 边缘设置控件
     private CheckBox _chkLeft, _chkRight, _chkTop, _chkBottom;
+    private CheckBox _chkRestoreOnExit;
+    private CheckBox _chkShowArrow;
     private CheckBox _chkTopLeft, _chkTopRight, _chkBottomLeft, _chkBottomRight;
-
-    // 过滤设置控件
-    private TextBox _txtTitleWhite, _txtTitleBlack;
-    private TextBox _txtAppWhite, _txtAppBlack;
-    private Label _lblTitleWhite, _lblTitleBlack;
-    private Label _lblAppWhite, _lblAppBlack;
-    private Label _lblFilterHint;
+    private CheckBox _chkUseHide;
 
     // 自定义设置控件
     private ComboBox _cmbArrowMode;
-    private NumericUpDown _numArrowSize;
-    private TextBox _txtArrowSinglePath;
-
-    private Label _lblArrowMode, _lblArrowSize, _lblArrowSinglePath;
-
-    // 8方向图片路径
-    private TextBox[] _txtArrowDirImages = new TextBox[8];
-    private Label[] _lblArrowDirImages = new Label[8];
-
-    private static readonly string[] DirectionKeys =
-        ["left", "right", "top", "bottom", "topLeft", "topRight", "bottomLeft", "bottomRight"];
+    private ContextMenuStrip _contextMenu;
 
 
     // 语言
     private ComboBox _languageCombo;
+    private Label _lblAnimationDuration, _lblSnapBackCooldown, _lblUseHide;
+    private Label _lblAppWhite, _lblAppBlack;
+    private readonly Label[] _lblArrowDirImages = new Label[8];
+
+    private Label _lblArrowMode, _lblArrowSize, _lblArrowSinglePath;
+    private Label _lblFilterHint;
+    private Label _lblLanguage;
 
     // 标签控件（用于本地化更新）
     private Label _lblSnapDistance, _lblCheckInterval, _lblPopupThreshold;
-    private Label _lblAnimationDuration, _lblSnapBackCooldown, _lblUseHide;
-    private Label _lblLanguage;
-    private Button _btnStart, _btnStop, _btnRecord, _btnRestore;
-    private Button _btnCancel, _btnOK, _btnApply;
+    private Label _lblTitleWhite, _lblTitleBlack;
+    private NotifyIcon _notifyIcon;
+
+    // 显示参数控件
+    private NumericUpDown _numAnimationDuration;
+    private NumericUpDown _numArrowSize;
+    private NumericUpDown _numCheckInterval;
+    private NumericUpDown _numPopupThreshold;
+    private NumericUpDown _numSnapBackCooldown;
+
+    // 基本设置控件
+    private NumericUpDown _numSnapDistance;
+
+    private SnapSettings _settings = new();
     private ToolStripStatusLabel _statusLabel;
     private TabControl _tabControl;
     private TabPage _tabGeneral, _tabEdges, _tabDisplay, _tabFilter, _tabCustom, _tabAbout;
+    private TextBox _txtAppWhite, _txtAppBlack;
 
-    private SnapSettings _settings = new();
+    // 8方向图片路径
+    private readonly TextBox[] _txtArrowDirImages = new TextBox[8];
+    private TextBox _txtArrowSinglePath;
+
+    // 过滤设置控件
+    private TextBox _txtTitleWhite, _txtTitleBlack;
 
     public SettingForm(WindowSnapService snapService)
     {
@@ -197,31 +206,62 @@ public partial class SettingForm : Form
 
         // === 按钮 ===
         var buttonPanel = new FlowLayoutPanel
-            { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(2) };
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.RightToLeft,
+            Padding = new Padding(2)
+        };
 
-        _btnCancel = new Button { Size = new Size(80, 30), DialogResult = DialogResult.Cancel };
+        _btnCancel = new Button
+        {
+            Size = new Size(80, 30),
+            DialogResult = DialogResult.Cancel
+        };
         _btnCancel.Click += (_, _) => Close();
 
-        _btnOK = new Button { Size = new Size(80, 30), DialogResult = DialogResult.OK };
+        _btnOK = new Button
+        {
+            Size = new Size(80, 30),
+            DialogResult = DialogResult.OK
+        };
         _btnOK.Click += BtnOK_Click;
 
-        _btnApply = new Button { Size = new Size(80, 30) };
+        _btnApply = new Button
+        {
+            Size = new Size(80, 30)
+        };
         _btnApply.Click += BtnApply_Click;
 
-        _btnStart = new Button { Size = new Size(100, 30), Name = "btnStart" };
+        _btnStart = new Button
+        {
+            Size = new Size(100, 30),
+            Name = "btnStart"
+        };
         _btnStart.Click += (_, _) => StartMonitoring();
 
-        _btnStop = new Button { Size = new Size(100, 30), Enabled = false, Name = "btnStop" };
+        _btnStop = new Button
+        {
+            Size = new Size(100, 30),
+            Enabled = false,
+            Name = "btnStop"
+        };
         _btnStop.Click += (_, _) => StopMonitoring();
 
-        _btnRecord = new Button { Size = new Size(100, 30), Name = "btnRecord" };
+        _btnRecord = new Button
+        {
+            Size = new Size(100, 30),
+            Name = "btnRecord"
+        };
         _btnRecord.Click += (_, _) => _snapService.RecordAllWindowLayouts();
 
-        _btnRestore = new Button { Size = new Size(100, 30), Name = "btnRestore" };
+        _btnRestore = new Button
+        {
+            Size = new Size(100, 30),
+            Name = "btnRestore"
+        };
         _btnRestore.Click += (_, _) => _snapService.RestoreSnappedWindows();
 
-        buttonPanel.Controls.AddRange(new Control[]
-            { _btnCancel, _btnOK, _btnApply, _btnRestore, _btnRecord, _btnStop, _btnStart });
+        buttonPanel.Controls.AddRange(_btnCancel, _btnOK, _btnApply, _btnRestore, _btnRecord, _btnStop, _btnStart);
         mainPanel.Controls.Add(buttonPanel, 0, 2);
 
         // === 状态栏 ===
@@ -254,7 +294,10 @@ public partial class SettingForm : Form
     {
         var panel = new TableLayoutPanel
         {
-            Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 2,
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2,
             Padding = new Padding(10)
         };
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -262,27 +305,84 @@ public partial class SettingForm : Form
 
         // 吸附距离
         _lblSnapDistance = new Label
-            { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
-        var snapDistPanel = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true };
-        _numSnapDistance = new NumericUpDown { Minimum = 5, Maximum = 100, Value = 20, Width = 80 };
+        {
+            AutoSize = true,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(0, 4, 0, 0)
+        };
+        var snapDistPanel = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.LeftToRight,
+            AutoSize = true
+        };
+        _numSnapDistance = new NumericUpDown
+        {
+            Minimum = 5,
+            Maximum = 100,
+            Value = 20,
+            Width = 80
+        };
         snapDistPanel.Controls.Add(_numSnapDistance);
-        snapDistPanel.Controls.Add(new Label { Text = "px", AutoSize = true, Padding = new Padding(4, 4, 0, 0) });
+        snapDistPanel.Controls.Add(new Label
+        {
+            Text = "px",
+            AutoSize = true,
+            Padding = new Padding(4, 4, 0, 0)
+        });
 
         // 检测间隔
         _lblCheckInterval = new Label
-            { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
-        var checkPanel = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true };
-        _numCheckInterval = new NumericUpDown { Minimum = 10, Maximum = 1000, Value = 50, Width = 80 };
+        {
+            AutoSize = true,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(0, 4, 0, 0)
+        };
+        var checkPanel = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.LeftToRight,
+            AutoSize = true
+        };
+        _numCheckInterval = new NumericUpDown
+        {
+            Minimum = 10,
+            Maximum = 1000,
+            Value = 50,
+            Width = 80
+        };
         checkPanel.Controls.Add(_numCheckInterval);
-        checkPanel.Controls.Add(new Label { Text = "ms", AutoSize = true, Padding = new Padding(4, 4, 0, 0) });
+        checkPanel.Controls.Add(new Label
+        {
+            Text = "ms",
+            AutoSize = true,
+            Padding = new Padding(4, 4, 0, 0)
+        });
 
         // 弹出阈值
         _lblPopupThreshold = new Label
-            { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
-        var popupPanel = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true };
-        _numPopupThreshold = new NumericUpDown { Minimum = 5, Maximum = 50, Value = 15, Width = 80 };
+        {
+            AutoSize = true,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(0, 4, 0, 0)
+        };
+        var popupPanel = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.LeftToRight,
+            AutoSize = true
+        };
+        _numPopupThreshold = new NumericUpDown
+        {
+            Minimum = 5,
+            Maximum = 50,
+            Value = 15,
+            Width = 80
+        };
         popupPanel.Controls.Add(_numPopupThreshold);
-        popupPanel.Controls.Add(new Label { Text = "px", AutoSize = true, Padding = new Padding(4, 4, 0, 0) });
+        popupPanel.Controls.Add(new Label
+        {
+            Text = "px",
+            AutoSize = true,
+            Padding = new Padding(4, 4, 0, 0)
+        });
 
         panel.Controls.Add(_lblSnapDistance, 0, 0);
         panel.Controls.Add(snapDistPanel, 1, 0);
@@ -292,14 +392,32 @@ public partial class SettingForm : Form
         panel.Controls.Add(popupPanel, 1, 2);
 
         // 分隔线
-        var sep = new Label { AutoSize = false, Height = 1, Dock = DockStyle.Top, BorderStyle = BorderStyle.Fixed3D };
+        var sep = new Label
+        {
+            AutoSize = false,
+            Height = 1,
+            Dock = DockStyle.Top,
+            BorderStyle = BorderStyle.Fixed3D
+        };
         panel.Controls.Add(sep, 0, 3);
         panel.SetColumnSpan(sep, 2);
 
         // 功能开关
-        _chkAutoStart = new CheckBox { AutoSize = true, Padding = new Padding(0, 4, 0, 0) };
-        _chkShowArrow = new CheckBox { AutoSize = true, Padding = new Padding(0, 4, 0, 0) };
-        _chkRestoreOnExit = new CheckBox { AutoSize = true, Padding = new Padding(0, 4, 0, 0) };
+        _chkAutoStart = new CheckBox
+        {
+            AutoSize = true,
+            Padding = new Padding(0, 4, 0, 0)
+        };
+        _chkShowArrow = new CheckBox
+        {
+            AutoSize = true,
+            Padding = new Padding(0, 4, 0, 0)
+        };
+        _chkRestoreOnExit = new CheckBox
+        {
+            AutoSize = true,
+            Padding = new Padding(0, 4, 0, 0)
+        };
 
         panel.Controls.Add(_chkAutoStart, 0, 4);
         panel.SetColumnSpan(_chkAutoStart, 2);
@@ -308,7 +426,11 @@ public partial class SettingForm : Form
         panel.Controls.Add(_chkRestoreOnExit, 0, 6);
         panel.SetColumnSpan(_chkRestoreOnExit, 2);
 
-        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        var scroll = new Panel
+        {
+            Dock = DockStyle.Fill,
+            AutoScroll = true
+        };
         scroll.Controls.Add(panel);
         tab.Controls.Add(scroll);
     }
@@ -318,7 +440,10 @@ public partial class SettingForm : Form
     {
         var panel = new TableLayoutPanel
         {
-            Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 2,
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2,
             Padding = new Padding(10)
         };
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -326,23 +451,70 @@ public partial class SettingForm : Form
 
         // 动画时长
         _lblAnimationDuration = new Label
-            { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
-        var animPanel = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true };
-        _numAnimationDuration = new NumericUpDown { Minimum = 50, Maximum = 2000, Value = 200, Width = 80 };
+        {
+            AutoSize = true,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(0, 4, 0, 0)
+        };
+        var animPanel = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.LeftToRight,
+            AutoSize = true
+        };
+        _numAnimationDuration = new NumericUpDown
+        {
+            Minimum = 50,
+            Maximum = 2000,
+            Value = 200,
+            Width = 80
+        };
         animPanel.Controls.Add(_numAnimationDuration);
-        animPanel.Controls.Add(new Label { Text = "ms", AutoSize = true, Padding = new Padding(4, 4, 0, 0) });
+        animPanel.Controls.Add(new Label
+        {
+            Text = "ms",
+            AutoSize = true,
+            Padding = new Padding(4, 4, 0, 0)
+        });
 
         // 缩回冷却
         _lblSnapBackCooldown = new Label
-            { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
-        var cooldownPanel = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true };
-        _numSnapBackCooldown = new NumericUpDown { Minimum = 100, Maximum = 5000, Value = 500, Width = 80 };
+        {
+            AutoSize = true,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(0, 4, 0, 0)
+        };
+        var cooldownPanel = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.LeftToRight,
+            AutoSize = true
+        };
+        _numSnapBackCooldown = new NumericUpDown
+        {
+            Minimum = 100,
+            Maximum = 5000,
+            Value = 500,
+            Width = 80
+        };
         cooldownPanel.Controls.Add(_numSnapBackCooldown);
-        cooldownPanel.Controls.Add(new Label { Text = "ms", AutoSize = true, Padding = new Padding(4, 4, 0, 0) });
+        cooldownPanel.Controls.Add(new Label
+        {
+            Text = "ms",
+            AutoSize = true,
+            Padding = new Padding(4, 4, 0, 0)
+        });
 
         _lblUseHide = new Label
-            { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
-        _chkUseHide = new CheckBox { AutoSize = true, Checked = true, Padding = new Padding(0, 4, 0, 0) };
+        {
+            AutoSize = true,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(0, 4, 0, 0)
+        };
+        _chkUseHide = new CheckBox
+        {
+            AutoSize = true,
+            Checked = true,
+            Padding = new Padding(0, 4, 0, 0)
+        };
 
         panel.Controls.Add(_lblAnimationDuration, 0, 0);
         panel.Controls.Add(animPanel, 1, 0);
@@ -358,7 +530,11 @@ public partial class SettingForm : Form
 
         // 语言选择（唯一的语言选择位置）
         _lblLanguage = new Label
-            { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 4, 0, 0) };
+        {
+            AutoSize = true,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(0, 4, 0, 0)
+        };
         _languageCombo = new ComboBox { Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
         LoadLanguages();
         _languageCombo.SelectedIndexChanged += LanguageCombo_SelectedIndexChanged;
@@ -367,7 +543,11 @@ public partial class SettingForm : Form
         panel.Controls.Add(_languageCombo, 1, 4);
 
         panel.PerformLayout();
-        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        var scroll = new Panel
+        {
+            Dock = DockStyle.Fill,
+            AutoScroll = true
+        };
         scroll.Controls.Add(panel);
         tab.Controls.Add(scroll);
     }
@@ -377,7 +557,10 @@ public partial class SettingForm : Form
     {
         var panel = new TableLayoutPanel
         {
-            Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 2,
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2,
             Padding = new Padding(10)
         };
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -395,34 +578,66 @@ public partial class SettingForm : Form
         panel.SetColumnSpan(_lblFilterHint, 2);
 
         // 标题白名单
-        _lblTitleWhite = new Label { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft };
+        _lblTitleWhite = new Label
+        {
+            AutoSize = true,
+            TextAlign = ContentAlignment.MiddleLeft
+        };
         _txtTitleWhite = new TextBox
-            { Dock = DockStyle.Fill, Multiline = true, Height = 50, ScrollBars = ScrollBars.Vertical };
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true, Height = 50, ScrollBars = ScrollBars.Vertical
+        };
         panel.Controls.Add(_lblTitleWhite, 0, 1);
         panel.Controls.Add(_txtTitleWhite, 1, 1);
 
         // 标题黑名单
-        _lblTitleBlack = new Label { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft };
+        _lblTitleBlack = new Label
+        {
+            AutoSize = true,
+            TextAlign = ContentAlignment.MiddleLeft
+        };
         _txtTitleBlack = new TextBox
-            { Dock = DockStyle.Fill, Multiline = true, Height = 50, ScrollBars = ScrollBars.Vertical };
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true, Height = 50, ScrollBars = ScrollBars.Vertical
+        };
         panel.Controls.Add(_lblTitleBlack, 0, 2);
         panel.Controls.Add(_txtTitleBlack, 1, 2);
 
         // 应用白名单
-        _lblAppWhite = new Label { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft };
+        _lblAppWhite = new Label
+        {
+            AutoSize = true,
+            TextAlign = ContentAlignment.MiddleLeft
+        };
         _txtAppWhite = new TextBox
-            { Dock = DockStyle.Fill, Multiline = true, Height = 50, ScrollBars = ScrollBars.Vertical };
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true, Height = 50, ScrollBars = ScrollBars.Vertical
+        };
         panel.Controls.Add(_lblAppWhite, 0, 3);
         panel.Controls.Add(_txtAppWhite, 1, 3);
 
         // 应用黑名单
-        _lblAppBlack = new Label { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft };
+        _lblAppBlack = new Label
+        {
+            AutoSize = true,
+            TextAlign = ContentAlignment.MiddleLeft
+        };
         _txtAppBlack = new TextBox
-            { Dock = DockStyle.Fill, Multiline = true, Height = 50, ScrollBars = ScrollBars.Vertical };
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true, Height = 50, ScrollBars = ScrollBars.Vertical
+        };
         panel.Controls.Add(_lblAppBlack, 0, 4);
         panel.Controls.Add(_txtAppBlack, 1, 4);
 
-        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        var scroll = new Panel
+        {
+            Dock = DockStyle.Fill,
+            AutoScroll = true
+        };
         scroll.Controls.Add(panel);
         tab.Controls.Add(scroll);
     }
@@ -432,7 +647,10 @@ public partial class SettingForm : Form
     {
         var panel = new TableLayoutPanel
         {
-            Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 3,
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 3,
             Padding = new Padding(10)
         };
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -442,7 +660,11 @@ public partial class SettingForm : Form
         var row = 0;
 
         // 箭头图片模式
-        _lblArrowMode = new Label { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft };
+        _lblArrowMode = new Label
+        {
+            AutoSize = true,
+            TextAlign = ContentAlignment.MiddleLeft
+        };
         _cmbArrowMode = new ComboBox { Width = 180, DropDownStyle = ComboBoxStyle.DropDownList };
         _cmbArrowMode.Items.Add(new ComboBoxItem("single", "Single (Auto Rotate)"));
         _cmbArrowMode.Items.Add(new ComboBoxItem("per_direction", "Per Direction (8 Images)"));
@@ -455,21 +677,52 @@ public partial class SettingForm : Form
 
         // 图片大小
         row++;
-        _lblArrowSize = new Label { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft };
-        _numArrowSize = new NumericUpDown { Minimum = 16, Maximum = 256, Value = 64, Width = 80 };
-        var sizePanel = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true };
+        _lblArrowSize = new Label
+        {
+            AutoSize = true,
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+        _numArrowSize = new NumericUpDown
+        {
+            Minimum = 16,
+            Maximum = 256,
+            Value = 64,
+            Width = 80
+        };
+        var sizePanel = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.LeftToRight,
+            AutoSize = true
+        };
         sizePanel.Controls.Add(_numArrowSize);
-        sizePanel.Controls.Add(new Label { Text = "px", AutoSize = true, Padding = new Padding(4, 4, 0, 0) });
+        sizePanel.Controls.Add(new Label
+        {
+            Text = "px",
+            AutoSize = true,
+            Padding = new Padding(4, 4, 0, 0)
+        });
         panel.Controls.Add(_lblArrowSize, 0, row);
         panel.Controls.Add(sizePanel, 1, row);
 
         // 单张图片（浏览按钮）
         row++;
-        _lblArrowSinglePath = new Label { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft };
+        _lblArrowSinglePath = new Label
+        {
+            AutoSize = true,
+            TextAlign = ContentAlignment.MiddleLeft
+        };
         _txtArrowSinglePath = new TextBox { Width = 250, ReadOnly = true };
-        var btnSingleBrowse = new Button { Text = "...", Width = 30 };
+        var btnSingleBrowse = new Button
+        {
+            Text = "...",
+            Width = 30
+        };
         btnSingleBrowse.Click += (_, _) => BrowseAndCopyImage(_txtArrowSinglePath, "arrow.png");
-        var singlePanel = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true };
+        var singlePanel = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.LeftToRight,
+            AutoSize = true
+        };
         singlePanel.Controls.Add(_txtArrowSinglePath);
         singlePanel.Controls.Add(btnSingleBrowse);
         panel.Controls.Add(_lblArrowSinglePath, 0, row);
@@ -480,13 +733,25 @@ public partial class SettingForm : Form
         for (var i = 0; i < DirectionKeys.Length; i++)
         {
             row++;
-            _lblArrowDirImages[i] = new Label { AutoSize = true, TextAlign = ContentAlignment.MiddleLeft };
+            _lblArrowDirImages[i] = new Label
+            {
+                AutoSize = true,
+                TextAlign = ContentAlignment.MiddleLeft
+            };
             _txtArrowDirImages[i] = new TextBox { Width = 250, ReadOnly = true };
             var idx = i; // 闭包捕获
             var dir = DirectionKeys[i];
-            var btnBrowse = new Button { Text = "...", Width = 30 };
+            var btnBrowse = new Button
+            {
+                Text = "...",
+                Width = 30
+            };
             btnBrowse.Click += (_, _) => BrowseAndCopyImage(_txtArrowDirImages[idx], $"arrow_{dir}.png");
-            var dirPanel = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true };
+            var dirPanel = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.LeftToRight,
+                AutoSize = true
+            };
             dirPanel.Controls.Add(_txtArrowDirImages[i]);
             dirPanel.Controls.Add(btnBrowse);
             panel.Controls.Add(_lblArrowDirImages[i], 0, row);
@@ -494,31 +759,23 @@ public partial class SettingForm : Form
         }
 
         panel.PerformLayout();
-        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        var scroll = new Panel
+        {
+            Dock = DockStyle.Fill,
+            AutoScroll = true
+        };
         scroll.Controls.Add(panel);
         tab.Controls.Add(scroll);
     }
 
-    private class ComboBoxItem(string value, string text)
-    {
-        public string Value { get; } = value;
-        public string Text { get; set; } = text;
-        public override string ToString() => Text;
-    }
-
-    /// <summary>
-    /// 确认是否恢复默认设置
-    /// </summary>
+    // 确认是否恢复默认设置
     private bool ConfirmReset()
     {
-        if (_settings.Base.ShowResetWarnings)
-        {
-            var loc = LocalizationService.Instance;
-            return MessageBox.Show(loc.GetString("reset_confirm"), loc.GetString("settings"),
-                MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
-        }
-
-        return true;
+        if (!_settings.Base.ShowResetWarnings) return true;
+        var loc = LocalizationService.Instance;
+        return MessageBox.Show(loc.GetString("reset_confirm"), loc.GetString("settings"),
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning) == DialogResult.Yes;
     }
 
     private void ResetGeneral()
@@ -576,11 +833,10 @@ public partial class SettingForm : Form
     {
         var loc = LocalizationService.Instance;
         if (_settings.Base.ShowResetWarnings)
-        {
             if (MessageBox.Show(loc.GetString("reset_all_confirm"), loc.GetString("settings"),
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning) != DialogResult.Yes)
                 return;
-        }
 
         _settings = new SnapSettings();
         LoadSettings();
@@ -603,10 +859,8 @@ public partial class SettingForm : Form
         }
     }
 
-    /// <summary>
-    /// 浏览选择图片文件，复制到 Custom 文件夹并设置文件名
-    /// </summary>
-    private void BrowseAndCopyImage(TextBox targetTextBox, string targetFileName)
+    // 览选择图片文件，复制到 Custom 文件夹并设置文件名
+    private static void BrowseAndCopyImage(TextBox targetTextBox, string targetFileName)
     {
         using var dialog = new OpenFileDialog
         {
@@ -622,13 +876,15 @@ public partial class SettingForm : Form
             Directory.CreateDirectory(customDir);
 
             var destPath = Path.Combine(customDir, targetFileName);
-            File.Copy(dialog.FileName, destPath, overwrite: true);
+            File.Copy(dialog.FileName, destPath, true);
 
             targetTextBox.Text = targetFileName;
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"复制图片失败: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show($"复制图片失败: {ex.Message}", "错误",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
         }
     }
 
@@ -637,7 +893,10 @@ public partial class SettingForm : Form
     {
         var panel = new TableLayoutPanel
         {
-            Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 3,
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 3,
             Padding = new Padding(20)
         };
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33));
@@ -647,14 +906,54 @@ public partial class SettingForm : Form
         panel.RowStyles.Add(new RowStyle(SizeType.Percent, 34));
         panel.RowStyles.Add(new RowStyle(SizeType.Percent, 33));
 
-        _chkTopLeft = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None, Checked = true };
-        _chkTop = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None, Checked = true };
-        _chkTopRight = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None, Checked = true };
-        _chkLeft = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None, Checked = true };
-        _chkRight = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None, Checked = true };
-        _chkBottomLeft = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None, Checked = true };
-        _chkBottom = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None, Checked = true };
-        _chkBottomRight = new CheckBox { AutoSize = true, Anchor = AnchorStyles.None, Checked = true };
+        _chkTopLeft = new CheckBox
+        {
+            AutoSize = true,
+            Anchor = AnchorStyles.None,
+            Checked = true
+        };
+        _chkTop = new CheckBox
+        {
+            AutoSize = true,
+            Anchor = AnchorStyles.None,
+            Checked = true
+        };
+        _chkTopRight = new CheckBox
+        {
+            AutoSize = true,
+            Anchor = AnchorStyles.None,
+            Checked = true
+        };
+        _chkLeft = new CheckBox
+        {
+            AutoSize = true,
+            Anchor = AnchorStyles.None,
+            Checked = true
+        };
+        _chkRight = new CheckBox
+        {
+            AutoSize = true,
+            Anchor = AnchorStyles.None,
+            Checked = true
+        };
+        _chkBottomLeft = new CheckBox
+        {
+            AutoSize = true,
+            Anchor = AnchorStyles.None,
+            Checked = true
+        };
+        _chkBottom = new CheckBox
+        {
+            AutoSize = true,
+            Anchor = AnchorStyles.None,
+            Checked = true
+        };
+        _chkBottomRight = new CheckBox
+        {
+            AutoSize = true,
+            Anchor = AnchorStyles.None,
+            Checked = true
+        };
 
         // 3x3 网格布局（中心留空）
         panel.Controls.Add(_chkTopLeft, 0, 0);
@@ -667,13 +966,17 @@ public partial class SettingForm : Form
         panel.Controls.Add(_chkBottom, 1, 2);
         panel.Controls.Add(_chkBottomRight, 2, 2);
 
-        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        var scroll = new Panel
+        {
+            Dock = DockStyle.Fill,
+            AutoScroll = true
+        };
         scroll.Controls.Add(panel);
         tab.Controls.Add(scroll);
     }
 
     // ====== 关于标签页 ======
-    private void BuildAboutTab(TabPage tab)
+    private static void BuildAboutTab(TabPage tab)
     {
         var loc = LocalizationService.Instance;
 
@@ -695,7 +998,8 @@ public partial class SettingForm : Form
 
         var lblVersion = new Label
         {
-            Text = loc.GetString("version", Program.Version),
+            Text = loc.GetString("version",
+                Program.Version),
             AutoSize = true
         };
 
@@ -719,7 +1023,11 @@ public partial class SettingForm : Form
         panel.Controls.Add(new Label { Height = 10 });
         panel.Controls.Add(lblDesc);
 
-        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        var scroll = new Panel
+        {
+            Dock = DockStyle.Fill,
+            AutoScroll = true
+        };
         scroll.Controls.Add(panel);
         tab.Controls.Add(scroll);
     }
@@ -740,12 +1048,15 @@ public partial class SettingForm : Form
         }
     }
 
-    private static string GetDisplayName(string code) => code switch
+    private static string GetDisplayName(string code)
     {
-        "zh-CN" => "简体中文",
-        "en-US" => "English",
-        _ => code
-    };
+        return code switch
+        {
+            "zh-CN" => "简体中文",
+            "en-US" => "English",
+            _ => code
+        };
+    }
 
     private void LanguageCombo_SelectedIndexChanged(object? sender, EventArgs e)
     {
@@ -811,17 +1122,21 @@ public partial class SettingForm : Form
         _cmbArrowMode.ValueMember = nameof(ComboBoxItem.Value);
         // 恢复选中
         for (var i = 0; i < _cmbArrowMode.Items.Count; i++)
-        {
             if (((ComboBoxItem)_cmbArrowMode.Items[i]).Value == prevMode)
             {
                 _cmbArrowMode.SelectedIndex = i;
                 break;
             }
-        }
 
         var dirLocKeys = new[]
         {
-            "dir_left", "dir_right", "dir_top", "dir_bottom", "dir_top_left", "dir_top_right", "dir_bottom_left",
+            "dir_left", 
+            "dir_right",
+            "dir_top", 
+            "dir_bottom", 
+            "dir_top_left", 
+            "dir_top_right",
+            "dir_bottom_left",
             "dir_bottom_right"
         };
         for (var i = 0; i < DirectionKeys.Length; i++)
@@ -909,13 +1224,11 @@ public partial class SettingForm : Form
 
         // 自定义设置
         for (var i = 0; i < _cmbArrowMode.Items.Count; i++)
-        {
             if (((ComboBoxItem)_cmbArrowMode.Items[i]).Value == _settings.Custom.Arrow.ImageMode)
             {
                 _cmbArrowMode.SelectedIndex = i;
                 break;
             }
-        }
 
         _numArrowSize.Value = _settings.Custom.Arrow.ImageSize;
         _txtArrowSinglePath.Text = _settings.Custom.Arrow.SingleImagePath;
@@ -956,10 +1269,8 @@ public partial class SettingForm : Form
         _settings.Custom.Arrow.SingleImagePath = _txtArrowSinglePath.Text;
         _settings.Custom.Arrow.DirectionImages.Clear();
         for (var i = 0; i < DirectionKeys.Length; i++)
-        {
             if (!string.IsNullOrWhiteSpace(_txtArrowDirImages[i].Text))
                 _settings.Custom.Arrow.DirectionImages[DirectionKeys[i]] = _txtArrowDirImages[i].Text;
-        }
 
         _snapService.UpdateSettings(_settings);
         SettingsService.Save(_settings);
@@ -992,7 +1303,8 @@ public partial class SettingForm : Form
         _btnStop.Enabled = false;
     }
 
-    private void HandleEdgeStateChanged(WindowInfo info, EdgeType edge, WindowSnapState snapState)
+    private void HandleEdgeStateChanged(WindowInfo info, EdgeType edge,
+        WindowSnapState snapState)
     {
         if (snapState == WindowSnapState.NearEdge && edge != EdgeType.None && _settings.Base.ShowArrow)
             _arrowRenderer.Show(info, edge);
@@ -1043,5 +1355,16 @@ public partial class SettingForm : Form
         }
 
         base.Dispose(disposing);
+    }
+
+    private class ComboBoxItem(string value, string text)
+    {
+        public string Value { get; } = value;
+        public string Text { get; } = text;
+
+        public override string ToString()
+        {
+            return Text;
+        }
     }
 }
