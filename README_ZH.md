@@ -1,3 +1,6 @@
+ # 该项目已废弃
+ # 改用二代吧 [AnotherSide2](https://github.com/Black-Moss/AnotherSide2)
+ 
 <p align="center">
   <img src="AnotherSide.ico" width="128" height="128" alt="AnotherSide Logo" />
 </p>
